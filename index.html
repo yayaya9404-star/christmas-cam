@@ -75,10 +75,14 @@ body.idlecur{cursor:none}
   <label>카메라
     <select id="sCam"><option value="user">전면 카메라</option><option value="environment">후면 카메라</option></select>
   </label>
+  <label>카메라 화질 (얼굴이 흐리면 높이기, 느려지면 낮추기)
+    <select id="sRes"><option value="540">보통 (960×540)</option><option value="720">선명 (1280×720)</option><option value="1080">최고 (1920×1080)</option></select>
+  </label>
   <label class="row"><input type="checkbox" id="sMirror"> 거울처럼 좌우 반전</label>
   <label class="row"><input type="checkbox" id="sGesture"> 두 손을 머리 위로 들면 다른 캐릭터로</label>
   <label>큰 문구 <input type="text" id="sTitle" maxlength="30"></label>
   <label>작은 문구 <input type="text" id="sSub" maxlength="30"></label>
+  <p class="tip" id="perf">카메라를 켜면 속도가 표시돼요</p>
   <p class="tip">단축키: S 설정 · F 전체화면 · B 배경 바꾸기<br>폰으로 쓸 땐 화면이 꺼지지 않게 충전기를 꽂아 두세요.</p>
   <div class="btns"><button id="full" class="alt">전체화면</button><button id="close">닫기</button></div>
 </div>
@@ -86,7 +90,7 @@ body.idlecur{cursor:none}
 <script>
 {
 /* ---------- settings ---------- */
-const DEF={chars:'cycle',bg:'stage',max:6,cam:'user',mirror:true,gesture:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
+const DEF={chars:'cycle',bg:'stage',max:6,cam:'user',res:'540',mirror:true,gesture:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
 const S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('xmasMirror')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('xmasMirror',JSON.stringify(S))}catch(e){}};
@@ -148,7 +152,7 @@ function star(c,x,y,r,col){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){c
 function present(c,x,y,s,col,rib){c.fillStyle=col;c.fillRect(x-s/2,y-s,s,s);c.fillStyle=rib;c.fillRect(x-s*.08,y-s,s*.16,s);c.fillRect(x-s/2,y-s*.58,s,s*.16);c.beginPath();c.ellipse(x-s*.16,y-s*1.06,s*.17,s*.09,-.4,0,7);c.ellipse(x+s*.16,y-s*1.06,s*.17,s*.09,.4,0,7);c.fill()}
 
 function resize(){
-  DPR=Math.min(window.devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;
+  DPR=1;/* TV는 멀리서 보니 고해상도 불필요 → 그리기 부담 줄임 */W=innerWidth;H=innerHeight;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);bg.width=cv.width;bg.height=cv.height;
   bx.setTransform(DPR,0,0,DPR,0,0);drawStage();
 }
@@ -937,11 +941,17 @@ function idle(t,a){
   ctx.restore();
 }
 let lastT=performance.now(),idleA=1;
+// 속도 표시 (설정 창)
+let frames=0,detMs=0,engine='-';
+setInterval(()=>{if(lm){const f=frames;$('perf').textContent=`화면 ${f}fps · 인식 ${detMs.toFixed(0)}ms · 인식엔진 ${engine}${f<20?' → 느려요: 최대 인원을 줄여 보세요':''}`}frames=0},1000);
 function frame(t){
+  frames++;
   const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
   if(lm&&video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
+    const d0=performance.now();
     try{const r=lm.detectForVideo(video,t);updateTracks(r.landmarks||[],t)}catch(e){console.warn(e)}
+    detMs=detMs*.9+(performance.now()-d0)*.1;
   }
   ctx.setTransform(DPR,0,0,DPR,0,0);
   if(S.bg==='camera'&&video.readyState>=2){
@@ -977,13 +987,14 @@ const msg=s=>{$('msg').textContent=s};
 async function startCam(){
   if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error('https 주소에서 열어야 카메라를 쓸 수 있어요'),{name:'보안 주소 아님'});
   if(stream)stream.getTracks().forEach(x=>x.stop());
-  const v={width:{ideal:960},height:{ideal:540}};
+  const RH=+S.res||540,RW=Math.round(RH*16/9);
+  const v={width:{ideal:RW},height:{ideal:RH}};
   if(S.cam.startsWith('dev:'))v.deviceId={exact:S.cam.slice(4)};else v.facingMode=S.cam;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:v})}
   catch(e){
     if(!S.cam.startsWith('dev:'))throw e;
     // 고른 캠이 빠져 있으면 기본 카메라로
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:960},height:{ideal:540}}});
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:RW},height:{ideal:RH}}});
   }
   video.srcObject=stream;await video.play();
   listCams();
@@ -1004,7 +1015,7 @@ async function loadModel(){
   const {FilesetResolver,PoseLandmarker}=await import(`${CDN}/vision_bundle.mjs`);
   const fs=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
   const o=dl=>({baseOptions:{modelAssetPath:MODEL,delegate:dl},runningMode:'VIDEO',numPoses:S.max,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35});
-  try{lm=await PoseLandmarker.createFromOptions(fs,o('GPU'))}catch(e){lm=await PoseLandmarker.createFromOptions(fs,o('CPU'))}
+  try{lm=await PoseLandmarker.createFromOptions(fs,o('GPU'));engine='GPU'}catch(e){lm=await PoseLandmarker.createFromOptions(fs,o('CPU'));engine='CPU'}
 }
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)keepAwake()});
@@ -1022,13 +1033,13 @@ $('go').onclick=async()=>{
 /* ---------- settings UI ---------- */
 const panel=$('panel'),gear=$('gear');
 const bind=(id,key,conv=v=>v,prop='value')=>{const el=$(id);el[prop]=S[key];el.addEventListener(el.type==='text'?'input':'change',()=>{S[key]=conv(el[prop]);save();onSet(key)})};
-bind('sChars','chars');bind('sBg','bg');bind('sMax','max',Number);bind('sCam','cam');
+bind('sChars','chars');bind('sBg','bg');bind('sMax','max',Number);bind('sCam','cam');bind('sRes','res');
 bind('sMirror','mirror',Boolean,'checked');bind('sGesture','gesture',Boolean,'checked');
 bind('sTitle','title');bind('sSub','sub');
 async function onSet(key){
   if(key==='max'){lm?.setOptions?.({numPoses:S.max});tracks=tracks.slice(0,S.max)}
   if(key==='chars'){nextIdx=0;tracks.forEach(tr=>{tr.ch=pickChar();tr.swap=performance.now()})}
-  if(key==='cam'&&stream){try{await startCam()}catch(e){}}
+  if((key==='cam'||key==='res')&&stream){try{await startCam()}catch(e){}}
 }
 const togglePanel=()=>{panel.hidden=!panel.hidden};
 gear.onclick=togglePanel;$('close').onclick=()=>{panel.hidden=true};$('full').onclick=fullscreen;
