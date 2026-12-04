@@ -882,6 +882,17 @@ function updateTracks(poses,now){
 }
 
 /* ---------- render ---------- */
+// 카메라에서 얼굴 잘라오는 범위: 이마·머리카락까지 들어가게 넉넉히 (기본값은 너무 좁아서 이마가 잘림)
+function faceRectFor(lm){
+  const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return null;
+  const L=lm[2],R=lm[5],N=lm[0];if(L.v<.35||R.v<.35)return null;
+  const px=p=>({x:p.x*w,y:p.y*h});
+  const l=px(L),r=px(R),eyes=dist(l,r);if(eyes<4)return null;
+  let span=eyes*2.2;if(lm[7].v>.4&&lm[8].v>.4)span=Math.min(eyes*2.6,dist(px(lm[7]),px(lm[8])));
+  const width=Math.max(eyes*2.9,span*1.35),height=width*1.2;
+  const ex=(l.x+r.x)/2,ey=(l.y+r.y)/2,cx=N.v>.35?ex*.75+N.x*w*.25:ex;
+  return {x:cx-width/2,y:ey-height*.5,width,height};
+}
 function drawTrack(tr,t){
   const k=kp(tr.lm.map(toPx));
   // 캐릭터 크기: 어깨 너비 기준, 부드럽게 변하도록
@@ -892,7 +903,7 @@ function drawTrack(tr,t){
   const s=(t-tr.swap)/1000,p=Math.min(1,s/.45),x=p-1,sc=p<1?Math.max(.05,1+2.7*x*x*x+1.7*x*x):1;
   const gone=t-tr.seen;ctx.save();ctx.globalAlpha=gone<800?1:clamp(1-(gone-800)/700,0,1);
   ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
-  XC.drawChristmasCharacter(ctx,{kind:KIND[tr.ch],x:cx,y:cy,size,source:video,keypoints:toMN(tr.lm),mirror:S.mirror});
+  XC.drawChristmasCharacter(ctx,{kind:KIND[tr.ch],x:cx,y:cy,size,source:video,keypoints:toMN(tr.lm),mirror:S.mirror,faceRect:faceRectFor(tr.lm)||undefined});
   ctx.restore();
   const hy=cy-size*.22,hr=size*.16;
   if(tr.hold>0){ctx.beginPath();ctx.arc(cx,hy,hr*1.5,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,tr.hold/650));ctx.strokeStyle='#ffd84a';ctx.lineWidth=Math.max(4,hr*.12);ctx.lineCap='round';ctx.stroke()}
