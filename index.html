@@ -70,7 +70,7 @@ body.idlecur{cursor:none}
     </select>
   </label>
   <label>동시에 변신할 최대 인원
-    <select id="sMax"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    <select id="sMax"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
   </label>
   <label>카메라
     <select id="sCam"><option value="user">전면 카메라</option><option value="environment">후면 카메라</option></select>
@@ -86,7 +86,7 @@ body.idlecur{cursor:none}
 <script>
 {
 /* ---------- settings ---------- */
-const DEF={chars:'cycle',bg:'stage',max:3,cam:'user',mirror:true,gesture:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
+const DEF={chars:'cycle',bg:'stage',max:6,cam:'user',mirror:true,gesture:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
 const S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('xmasMirror')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('xmasMirror',JSON.stringify(S))}catch(e){}};
@@ -819,7 +819,11 @@ function demoMN(t,ph){
 /* ---------- tracking ---------- */
 let tracks=[],nextIdx=0,lastSeen=0,lm=null,lastVT=-1,lastDet=0;
 function pickChar(){
-  if(S.chars==='cycle')return ORDER[nextIdx++%ORDER.length];
+  if(S.chars==='cycle'){
+    // 지금 화면에 없는 캐릭터부터 배정 (6명이면 6종 모두 다르게)
+    for(let j=0;j<ORDER.length;j++){const c=ORDER[(nextIdx+j)%ORDER.length];if(!tracks.some(t=>t.ch===c)){nextIdx+=j+1;return c}}
+    return ORDER[nextIdx++%ORDER.length];
+  }
   if(S.chars==='random')return ORDER[Math.random()*ORDER.length|0];
   return S.chars;
 }
@@ -960,8 +964,28 @@ const msg=s=>{$('msg').textContent=s};
 async function startCam(){
   if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error('https 주소에서 열어야 카메라를 쓸 수 있어요'),{name:'보안 주소 아님'});
   if(stream)stream.getTracks().forEach(x=>x.stop());
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.cam,width:{ideal:960},height:{ideal:540}}});
+  const v={width:{ideal:960},height:{ideal:540}};
+  if(S.cam.startsWith('dev:'))v.deviceId={exact:S.cam.slice(4)};else v.facingMode=S.cam;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:v})}
+  catch(e){
+    if(!S.cam.startsWith('dev:'))throw e;
+    // 고른 캠이 빠져 있으면 기본 카메라로
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:960},height:{ideal:540}}});
+  }
   video.srcObject=stream;await video.play();
+  listCams();
+}
+// 컴퓨터에 연결된 카메라 목록을 설정에 표시 (노트북 내장캠 + USB 웹캠 중 고르기)
+async function listCams(){
+  try{
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    const sel=$('sCam');sel.textContent='';
+    const opt=(val,label)=>{const o=document.createElement('option');o.value=val;o.textContent=label;sel.appendChild(o)};
+    opt('user','전면 카메라 (폰)');opt('environment','후면 카메라 (폰)');
+    devs.forEach((d,i)=>opt('dev:'+d.deviceId,d.label||`카메라 ${i+1}`));
+    const cur=stream?.getVideoTracks()[0]?.getSettings().deviceId;
+    sel.value=S.cam.startsWith('dev:')&&cur?'dev:'+cur:S.cam;
+  }catch(e){}
 }
 async function loadModel(){
   const {FilesetResolver,PoseLandmarker}=await import(`${CDN}/vision_bundle.mjs`);
