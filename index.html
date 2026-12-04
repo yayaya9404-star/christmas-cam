@@ -885,8 +885,10 @@ function updateTracks(poses,now){
 function drawTrack(tr,t){
   const k=kp(tr.lm.map(toPx));
   // 캐릭터 크기: 어깨 너비 기준, 부드럽게 변하도록
-  const target=k.T*2.45;tr.sz=tr.sz?tr.sz+(target-tr.sz)*.15:target;
-  const size=tr.sz,cx=k.sh.x,cy=k.sh.y;
+  // 캠 높이·거리와 상관없이 캐릭터가 화면 안에 통째로 보이게:
+  // 좌우는 사람을 따라가고, 발은 눈밭 바닥선에 세움
+  const target=clamp(k.T*2.45,H*.42,H*.86);tr.sz=tr.sz?tr.sz+(target-tr.sz)*.15:target;
+  const size=tr.sz,cx=clamp(k.sh.x,size*.35,W-size*.35),cy=H*.95-size*.43;
   const s=(t-tr.swap)/1000,p=Math.min(1,s/.45),x=p-1,sc=p<1?Math.max(.05,1+2.7*x*x*x+1.7*x*x):1;
   const gone=t-tr.seen;ctx.save();ctx.globalAlpha=gone<800?1:clamp(1-(gone-800)/700,0,1);
   ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
@@ -897,7 +899,7 @@ function drawTrack(tr,t){
   if(s<2.4){
     const a=s<2?1:(2.4-s)/.4,fs=clamp(size*.09,22,64);
     ctx.save();ctx.globalAlpha=a;ctx.font=`${fs}px Jua, system-ui`;ctx.textAlign='center';
-    const y=cy-size*.58-Math.min(1,s*3)*fs*.4;
+    const y=Math.max(fs*1.1,cy-size*.6-Math.min(1,s*3)*fs*.4);
     ctx.lineWidth=fs*.22;ctx.strokeStyle='#8f1520';ctx.lineJoin='round';ctx.strokeText(POP[tr.ch],cx,y);
     ctx.fillStyle='#fff';ctx.fillText(POP[tr.ch],cx,y);ctx.restore();
   }
