@@ -61,6 +61,22 @@ body.idlecur{cursor:none}
       <option value="penguin">모두 펭귄</option>
       <option value="tree">모두 트리</option>
       <option value="elf">모두 요정</option>
+      <option value="banana">모두 바나나</option>
+      <option value="dino">모두 공룡</option>
+      <option value="shark">모두 상어</option>
+      <option value="chicken">모두 닭</option>
+      <option value="astro">모두 우주비행사</option>
+      <option value="pizza">모두 피자 배달부</option>
+      <option value="cAstro">모두 우주탐험가</option>
+      <option value="fire">모두 소방관</option>
+      <option value="chef">모두 셰프</option>
+      <option value="soccer">모두 축구선수</option>
+      <option value="singer">모두 가수</option>
+      <option value="taiyaki">모두 붕어빵</option>
+      <option value="potato">모두 군고구마</option>
+      <option value="bun">모두 찐빵</option>
+      <option value="odeng">모두 어묵꼬치</option>
+      <option value="tangerine">모두 귤</option>
     </select>
   </label>
   <label>배경
@@ -75,22 +91,36 @@ body.idlecur{cursor:none}
   <label>카메라
     <select id="sCam"><option value="user">전면 카메라</option><option value="environment">후면 카메라</option></select>
   </label>
+  <label>캐릭터 세트 <span id="setToday"></span>
+    <select id="sSet">
+      <option value="alt">날마다 돌아가며 (1 → 2 → 3 → 4세트)</option>
+      <option value="A">1세트만: 눈사람 · 진저쿠키 · 루돌프 · 펭귄 · 트리 · 요정</option>
+      <option value="C">2세트만: 바나나 · 공룡 · 상어 · 닭 · 우주비행사 · 피자 배달부</option>
+      <option value="J">3세트만: 우주탐험가 · 소방관 · 셰프 · 축구선수 · 가수</option>
+      <option value="W">4세트만: 붕어빵 · 군고구마 · 찐빵 · 어묵꼬치 · 귤</option>
+      <option value="all">22종 전부</option>
+    </select>
+  </label>
+  <label>얼굴 (단축키 H)
+    <select id="sFace"><option value="real">내 얼굴이 쏙</option><option value="char">캐릭터 얼굴 (내 얼굴 안 보임)</option></select>
+  </label>
   <label>카메라 화질 (얼굴이 흐리면 높이기, 느려지면 낮추기)
     <select id="sRes"><option value="540">보통 (960×540)</option><option value="720">선명 (1280×720)</option><option value="1080">최고 (1920×1080)</option></select>
   </label>
   <label class="row"><input type="checkbox" id="sMirror"> 거울처럼 좌우 반전</label>
   <label class="row"><input type="checkbox" id="sGesture"> 두 손을 머리 위로 들면 다른 캐릭터로</label>
+  <label class="row"><input type="checkbox" id="sMimic"> 쪼그려 앉으면 선물상자로 숨기</label>
   <label>큰 문구 <input type="text" id="sTitle" maxlength="30"></label>
   <label>작은 문구 <input type="text" id="sSub" maxlength="30"></label>
   <p class="tip" id="perf">카메라를 켜면 속도가 표시돼요</p>
-  <p class="tip">단축키: S 설정 · F 전체화면 · B 배경 바꾸기<br>폰으로 쓸 땐 화면이 꺼지지 않게 충전기를 꽂아 두세요.</p>
+  <p class="tip">단축키: S 설정 · F 전체화면 · B 배경 바꾸기 · H 얼굴 숨기기<br>폰으로 쓸 땐 화면이 꺼지지 않게 충전기를 꽂아 두세요.</p>
   <div class="btns"><button id="full" class="alt">전체화면</button><button id="close">닫기</button></div>
 </div>
 
 <script>
 {
 /* ---------- settings ---------- */
-const DEF={chars:'cycle',bg:'stage',max:6,cam:'user',res:'540',mirror:true,gesture:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
+const DEF={set:'alt',face:'real',chars:'cycle',bg:'stage',max:6,cam:'user',res:'540',mirror:true,gesture:true,mimic:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
 const S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('xmasMirror')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('xmasMirror',JSON.stringify(S))}catch(e){}};
@@ -99,8 +129,15 @@ const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d'),video=$('v');
 const bg=document.createElement('canvas'),bx=bg.getContext('2d');
 let W=0,H=0,DPR=1,lights=[];
-const ORDER=['snow','ginger','deer','penguin','tree','elf'];
-const POP={snow:'눈사람으로 변신!',ginger:'진저쿠키로 변신!',deer:'루돌프로 변신!',penguin:'펭귄으로 변신!',tree:'트리로 변신!',elf:'요정으로 변신!'};
+const SETS={A:['snow','ginger','deer','penguin','tree','elf'],C:['banana','dino','shark','chicken','astro','pizza'],J:['cAstro','fire','chef','soccer','singer'],W:['taiyaki','potato','bun','odeng','tangerine']};
+let ORDER=SETS.A;
+// 오늘 쓸 세트: 날마다 번갈아(기본) / 1세트 / 2세트 / 12종 전부
+function setIdx(){const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%4}
+function curSet(){
+  if(SETS[S.set])return SETS[S.set];if(S.set==='all')return SETS.A.concat(SETS.C,SETS.J,SETS.W);
+  return [SETS.A,SETS.C,SETS.J,SETS.W][setIdx()];
+}
+const POP={taiyaki:'붕어빵으로 변신!',potato:'군고구마로 변신!',bun:'찐빵으로 변신!',odeng:'어묵꼬치로 변신!',tangerine:'귤로 변신!',cAstro:'우주탐험가로 변신!',fire:'소방관으로 변신!',chef:'셰프로 변신!',soccer:'축구선수로 변신!',singer:'가수로 변신!',banana:'바나나로 변신!',dino:'공룡으로 변신!',shark:'상어로 변신!',chicken:'닭으로 변신!',astro:'우주비행사로 변신!',pizza:'피자 배달부로 변신!',santa:'산타로 변신!',bear:'북극곰으로 변신!',gift:'선물상자로 변신!',angel:'천사로 변신!',nut:'호두까기 병정으로 변신!',cat:'고양이로 변신!',snow:'눈사람으로 변신!',ginger:'진저쿠키로 변신!',deer:'루돌프로 변신!',penguin:'펭귄으로 변신!',tree:'트리로 변신!',elf:'요정으로 변신!'};
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -399,7 +436,33 @@ const christmasCharacters = Object.freeze({
   tree: '크리스마스트리',
   reindeer: '루돌프',
   penguin: '펭귄',
-  elf: '크리스마스 요정'
+  elf: '크리스마스 요정',
+  santa: '산타',
+  bear: '북극곰',
+  gift: '선물상자',
+  angel: '천사',
+  nutcracker: '호두까기 병정',
+  cat: '고양이',
+  blockSanta: '블록 산타',
+  blockSnowman: '블록 눈사람',
+  blockReindeer: '블록 루돌프',
+  blockGingerbread: '블록 진저쿠키',
+  blockBanana: '바나나',
+  blockDino: '공룡',
+  blockShark: '상어',
+  blockChicken: '닭',
+  blockAstro: '우주비행사',
+  blockPizza: '피자 배달부',
+  astronaut: '우주탐험가',
+  firefighter: '소방관',
+  chef: '셰프',
+  footballer: '축구선수',
+  singer: '가수',
+  taiyaki: '붕어빵',
+  sweetpotato: '군고구마',
+  bun: '찐빵',
+  odeng: '어묵꼬치',
+  tangerine: '귤'
 });
 
 const INK = '#362c2f';
@@ -412,6 +475,12 @@ const GREEN = ['#58b95b', '#176344'];
 const BLACK = ['#444d5b', '#181e2b'];
 const GOLD = ['#ffe479', '#e69a24'];
 const SKIN = ['#ffd4aa', '#ee936d'];
+const BLUE = ['#86b9ff', '#3563c9'];
+const NAVY = ['#5b78d6', '#23347e'];
+const ORANGE = ['#ffb25e', '#d9702a'];
+const BEAR = ['#fffdf6', '#d8cdb8'];
+const ROBE = ['#ffffff', '#d9e3f1'];
+const PAW = ['#fff3e0', '#f0cfa4'];
 
 function paint(ctx, color, top, bottom) {
   if (typeof color === 'string') return color;
@@ -560,6 +629,45 @@ function drawBody(ctx, kind) {
     oval(ctx, 0, 43, 59, 61, BLACK);
     oval(ctx, 0, 48, 42, 47, SNOW, null);
     scarf(ctx);
+  } else if (kind === 'santa') {
+    oval(ctx, 0, 45, 60, 60, RED);
+    shape(ctx, 'M -10 -22 L 10 -22 L 10 103 L -10 103 Z', SNOW, -22, 103);
+    oval(ctx, 0, 100, 52, 9, SNOW);
+    stroke(ctx, 'M -57 52 Q 0 66 57 52', INK, 16);
+    stroke(ctx, 'M -57 52 Q 0 66 57 52', '#2b2b33', 12);
+    shape(ctx, 'M -13 49 L 13 49 L 13 67 L -13 67 Z', GOLD, 49, 67);
+    shape(ctx, 'M -6 54 L 6 54 L 6 62 L -6 62 Z', '#2b2b33', 54, 62, null);
+  } else if (kind === 'bear') {
+    oval(ctx, 0, 45, 58, 60, BEAR);
+    oval(ctx, 0, 52, 38, 42, ['#ffffff', '#efe6d4'], null);
+    scarf(ctx, true);
+  } else if (kind === 'gift') {
+    shape(ctx, 'M -56 -24 L 56 -24 L 56 96 Q 56 102 50 102 L -50 102 Q -56 102 -56 96 Z', BLUE, -24, 102);
+    shape(ctx, 'M -10 -24 L 10 -24 L 10 102 L -10 102 Z', GOLD, -24, 102, null);
+    shape(ctx, 'M -56 34 L 56 34 L 56 52 L -56 52 Z', GOLD, 34, 52, null);
+    for (const [x, y] of [[-34, 8], [34, 14], [-32, 78], [34, 82]]) disk(ctx, x, y, 4, '#ffffffb0', null);
+  } else if (kind === 'angel') {
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(side, 1);
+      shape(ctx, 'M 22 -8 Q 70 -70 112 -38 Q 100 -22 106 -6 Q 92 6 98 22 Q 70 34 34 24 Z', ROBE, -62, 34);
+      stroke(ctx, 'M 50 -14 Q 72 -30 92 -30 M 46 4 Q 70 -6 90 -4 M 44 18 Q 64 14 80 18', '#b9c8dc', 2.5);
+      ctx.restore();
+    }
+    shape(ctx, 'M -32 -26 Q 0 -36 32 -26 L 44 40 L 66 96 Q 0 112 -66 96 L -44 40 Z', ROBE, -30, 104);
+    stroke(ctx, 'M -62 90 Q 0 104 62 90', '#f2c94c', 5);
+    stroke(ctx, 'M -30 -22 Q 0 -10 30 -22', '#f2c94c', 4);
+  } else if (kind === 'nutcracker') {
+    shape(ctx, 'M -50 68 L 50 68 L 46 100 L -46 100 Z', NAVY, 68, 100);
+    shape(ctx, 'M -44 -26 Q 0 -36 44 -26 L 50 70 Q 0 80 -50 70 Z', RED, -30, 76);
+    stroke(ctx, 'M -50 66 Q 0 78 50 66', '#2b2b33', 12);
+    for (const y of [5, 25, 45]) { disk(ctx, -18, y, 4.5, GOLD, INK); disk(ctx, 18, y, 4.5, GOLD, INK); }
+    for (const side of [-1, 1]) oval(ctx, side * 42, -22, 16, 8, GOLD);
+  } else if (kind === 'cat') {
+    shape(ctx, 'M 44 70 Q 92 60 86 18 Q 84 6 94 4 Q 104 20 98 50 Q 88 86 48 84 Z', ORANGE, 4, 86);
+    oval(ctx, 0, 45, 56, 60, ORANGE);
+    oval(ctx, 0, 52, 34, 40, PAW, null);
+    stroke(ctx, 'M -52 22 L -38 25 M -55 42 L -41 43 M 52 22 L 38 25 M 55 42 L 41 43', '#b5591d', 4);
+    scarf(ctx);
   } else {
     shape(ctx, 'M -39 -26 Q 0 -37 39 -26 L 34 40 L 51 66 Q 23 90 0 72 Q -25 89 -51 66 L -34 40 Z', GREEN, -32, 80);
     shape(ctx, 'M -40 -24 L -21 -36 L 0 -23 L 21 -36 L 40 -24 L 32 -4 L 19 -13 L 9 3 L 0 -10 L -12 3 L -21 -13 L -34 -5 Z', RED, -36, 3);
@@ -576,7 +684,13 @@ const RIG = {
   tree: {arm:[46, -13, 34, 25], leg:[30, 83, 26, 24], armColor:GREEN, legColor:COOKIE, hand:BLACK, foot:BLACK, width:19},
   reindeer: {arm:[43, 4, 29, 23], leg:[24, 78, 29, 22], armColor:FUR, legColor:FUR, hand:BLACK, foot:BLACK, width:22},
   penguin: {arm:[47, 6, 31, 27], leg:[24, 92, 19, 15], armColor:BLACK, legColor:BLACK, hand:BLACK, foot:GOLD, width:21},
-  elf: {arm:[34, -12, 34, 29], leg:[21, 65, 33, 31], armColor:GREEN, legColor:CREAM, hand:SKIN, foot:GREEN, width:19}
+  elf: {arm:[34, -12, 34, 29], leg:[21, 65, 33, 31], armColor:GREEN, legColor:CREAM, hand:SKIN, foot:GREEN, width:19},
+  santa: {arm:[46, 4, 30, 25], leg:[24, 92, 20, 16], armColor:RED, legColor:RED, hand:SNOW, foot:BLACK, width:23},
+  bear: {arm:[46, 6, 30, 25], leg:[24, 90, 20, 16], armColor:BEAR, legColor:BEAR, hand:BEAR, foot:BEAR, width:24},
+  gift: {arm:[52, 10, 30, 26], leg:[28, 98, 22, 18], armColor:BLUE, legColor:BLUE, hand:SNOW, foot:RED, width:20},
+  angel: {arm:[34, -12, 32, 27], leg:[20, 96, 18, 14], armColor:ROBE, legColor:SKIN, hand:SKIN, foot:GOLD, width:19},
+  nutcracker: {arm:[46, -10, 32, 27], leg:[24, 98, 22, 18], armColor:RED, legColor:NAVY, hand:SNOW, foot:BLACK, width:21},
+  cat: {arm:[46, 6, 30, 25], leg:[24, 90, 20, 16], armColor:ORANGE, legColor:ORANGE, hand:PAW, foot:PAW, width:23}
 };
 
 function confidence(p) {
@@ -692,13 +806,14 @@ function headAngle(points, aspect, flip) {
   return Math.max(-.45, Math.min(.45, Math.atan2(dy * Math.sign(dx), Math.abs(dx))));
 }
 
-function drawFace(ctx, source, rect, rx, ry, flip, angle) {
+function drawFace(ctx, source, rect, rx, ry, flip, angle, cornerRadius = 0) {
   if (!source || !rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) ||
-      rect.width <= 0 || rect.height <= 0 || (source.readyState !== undefined && source.readyState < 2)) return;
+      rect.width <= 0 || rect.height <= 0 || (source.readyState !== undefined && source.readyState < 2)) return false;
   // Clip only the face insert so the rest of the stage and the artwork stay intact.
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  if (cornerRadius) ctx.roundRect(-rx, -ry, 2 * rx, 2 * ry, cornerRadius);
+  else ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip();
   ctx.rotate(-angle);
   ctx.scale(flip, 1);
@@ -709,6 +824,7 @@ function drawFace(ctx, source, rect, rx, ry, flip, angle) {
   const width = rect.width * scale, height = rect.height * scale;
   ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height, -width / 2, -height / 2, width, height);
   ctx.restore();
+  return true;
 }
 
 function antlers(ctx) {
@@ -737,7 +853,13 @@ function drawHead(ctx, kind, source, crop, flip, angle) {
     tree:[51, 45, 37, 37, GREEN],
     reindeer:[52, 47, 36, 37, FUR],
     penguin:[51, 48, 37, 39, BLACK],
-    elf:[48, 44, 37, 36, SKIN]
+    elf:[48, 44, 37, 36, SKIN],
+    santa:[51, 47, 37, 38, SNOW],
+    bear:[52, 48, 37, 38, BEAR],
+    gift:[51, 47, 37, 38, BLUE],
+    angel:[49, 45, 37, 37, ['#fff6da', '#f1d48a']],
+    nutcracker:[50, 46, 37, 37, SKIN],
+    cat:[52, 48, 37, 38, ORANGE]
   }[kind];
   ctx.save();
   ctx.translate(0, -70);
@@ -751,6 +873,13 @@ function drawHead(ctx, kind, source, crop, flip, angle) {
   if (kind === 'elf') {
     shape(ctx, 'M -39 -9 Q -62 -29 -67 -16 Q -65 8 -42 15 Z M 39 -9 Q 62 -29 67 -16 Q 65 8 42 15 Z', SKIN, -25, 15);
     stroke(ctx, 'M -58 -13 Q -49 -7 -46 1 M 58 -13 Q 49 -7 46 1', '#af5f46', 2);
+  }
+  if (kind === 'bear') for (const side of [-1, 1]) { disk(ctx, side * 40, -36, 17, BEAR, INK); disk(ctx, side * 40, -36, 9, '#f4b8b0', null); }
+  if (kind === 'cat') for (const side of [-1, 1]) {
+    ctx.save(); ctx.scale(side, 1);
+    shape(ctx, 'M 18 -38 L 44 -76 L 54 -26 Z', ORANGE, -76, -26);
+    shape(ctx, 'M 28 -38 L 42 -62 L 47 -34 Z', '#f6b3a8', -62, -34, null);
+    ctx.restore();
   }
   drawFace(ctx, source, crop, innerX, innerY, flip, angle);
   ring(ctx, 0, 0, outerX, outerY, innerX, innerY, color);
@@ -771,19 +900,507 @@ function drawHead(ctx, kind, source, crop, flip, angle) {
   }
   if (kind === 'penguin') santaHat(ctx);
   if (kind === 'elf') elfHat(ctx);
+  if (kind === 'santa') {
+    shape(ctx, 'M -48 8 Q -62 58 -22 78 Q 0 92 22 78 Q 62 58 48 8 Q 34 42 0 44 Q -34 42 -48 8 Z', SNOW, 8, 92);
+    stroke(ctx, 'M -30 62 Q -24 70 -16 72 M 30 62 Q 24 70 16 72', '#c9d6e2', 2.5);
+    santaHat(ctx);
+  }
+  if (kind === 'gift') { ctx.save(); ctx.translate(0, -52); ctx.scale(1.5, 1.5); bow(ctx, 0, 0, GOLD); ctx.restore(); }
+  if (kind === 'angel') {
+    for (const [c, w] of [[INK, 10], ['#ffd84a', 6]]) {
+      ctx.beginPath(); ctx.ellipse(0, -64, 30, 9, 0, 0, Math.PI * 2); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
+    }
+  }
+  if (kind === 'nutcracker') {
+    shape(ctx, 'M -34 28 Q 0 62 34 28 Q 0 46 -34 28 Z', SNOW, 28, 62);
+    shape(ctx, 'M -40 -30 L -36 -110 Q 0 -118 36 -110 L 40 -30 Z', BLACK, -118, -30);
+    shape(ctx, 'M -40 -46 L 40 -46 L 40 -32 L -40 -32 Z', GOLD, -46, -32);
+    star(ctx, 0, -78, 11);
+    oval(ctx, 0, -124, 10, 16, RED);
+  }
+  if (kind === 'cat') stroke(ctx, 'M -50 6 L -72 0 M -50 16 L -72 18 M 50 6 L 72 0 M 50 16 L 72 18', INK, 2.5);
   ctx.restore();
 }
 
+function posedLimb(spec, side, isArm, points, aspect, flip) {
+  const indices = isArm ? [5, 7, 9] : [11, 13, 15];
+  const offset = (side === flip) ? 0 : 1;
+  const [from, middle, to] = indices.map(i => i + offset);
+  const upper = jointDirection(points, from, middle, aspect, flip, isArm ? [side * .79, .61] : [side * .2, .98]);
+  const lower = jointDirection(points, middle, to, aspect, flip, isArm ? [side * .90, .44] : [side * .16, .99]);
+  const [a, b, c] = limbPoints([side * spec[0], spec[1]], spec.slice(2), upper, lower);
+  return {a, b, c, lower};
+}
+
+// These skins use the same camera crop and MoveNet pose rig as the other characters.
+const BLOCK_SKINS = {
+  blockSanta: { coat:'#d73f48', sleeve:'#d73f48', pants:'#752d42', hand:'#fff3de', boot:'#273146', hood:'#b93343' },
+  blockSnowman: { coat:'#e8f7fb', sleeve:'#d8edf6', pants:'#bedbeb', hand:'#65c4bd', boot:'#466b90', hood:'#ceeafa' },
+  blockReindeer: { coat:'#bc7b54', sleeve:'#ab6948', pants:'#9c614a', hand:'#65453c', boot:'#554047', hood:'#a96749' },
+  blockGingerbread: { coat:'#d89458', sleeve:'#ce874f', pants:'#b67450', hand:'#d89458', boot:'#a86042', hood:'#c7804c' },
+  // 3세트: 웃긴 옷
+  blockBanana: { coat:'#ffd93b', sleeve:'#ffd93b', pants:'#3d6fb6', hand:'#ffd4aa', boot:'#f2f2f2', hood:'#ffd93b', cuff:'#ffe680' },
+  blockDino: { coat:'#5cc46a', sleeve:'#5cc46a', pants:'#4fb05e', hand:'#5cc46a', boot:'#3e9a4d', hood:'#5cc46a', cuff:'#4aa85a' },
+  blockShark: { coat:'#7f9fc0', sleeve:'#7f9fc0', pants:'#5d7da0', hand:'#7f9fc0', boot:'#3f5877', hood:'#7f9fc0', cuff:'#9cb8d6' },
+  blockChicken: { coat:'#fbfbf5', sleeve:'#fbfbf5', pants:'#ffb03a', hand:'#fbfbf5', boot:'#ff9a1f', hood:'#fbfbf5', cuff:'#e8e8df' },
+  blockAstro: { coat:'#f2f4f7', sleeve:'#f2f4f7', pants:'#e3e7ee', hand:'#c9ced8', boot:'#9aa3b2', hood:'#f2f4f7', cuff:'#5b8def' },
+  blockPizza: { coat:'#e4483f', sleeve:'#e4483f', pants:'#2f3a55', hand:'#ffd4aa', boot:'#2b2b33', hood:'#ffd4aa', cuff:'#ffffff' }
+};
+
+const FUNNY = {
+  blockBanana: {
+    body(ctx){ for (const [x,y,r] of [[-28,0,4],[22,18,5],[-14,44,3.5],[30,52,4],[4,-14,3]]) disk(ctx,x,y,r,'#8a5a2b',null);
+      ctx.fillStyle='#ffffff40'; ctx.fillRect(-40,-22,8,84); },
+    front(ctx){ blockBox(ctx,-6,-62,12,22,3,'#7a5a2a'); blockBox(ctx,-7,-66,14,6,2,'#4a3418'); }
+  },
+  blockDino: {
+    body(ctx){ blockBox(ctx,-28,-14,56,74,3,'#f6e7a8'); for (let y=0;y<56;y+=12) stroke(ctx,`M -24 ${y} L 26 ${y}`,'#d9c27a',2.5); },
+    back(ctx){ for (const x of [-30,-10,10,30]) shape(ctx,`M ${x-10} -38 L ${x} -62 L ${x+10} -38 Z`,'#ffb03a',-62,-38); },
+    front(ctx){ for (let x=-34;x<34;x+=12) shape(ctx,`M ${x} -31 L ${x+12} -31 L ${x+6} -22 Z`,'#ffffff',-31,-22,INK,1.5); }
+  },
+  blockShark: {
+    body(ctx){ blockBox(ctx,-30,-14,60,74,3,'#f4f7fb'); stroke(ctx,'M -40 4 l 6 6 M -40 14 l 6 6 M -40 24 l 6 6','#4b6687',3); },
+    back(ctx){ shape(ctx,'M -12 -38 Q 0 -70 26 -84 Q 18 -56 22 -38 Z','#7f9fc0',-84,-38); },
+    front(ctx){ for (let x=-34;x<34;x+=12){ shape(ctx,`M ${x} -31 L ${x+12} -31 L ${x+6} -21 Z`,'#ffffff',-31,-21,INK,1.5); shape(ctx,`M ${x} 33 L ${x+12} 33 L ${x+6} 23 Z`,'#ffffff',23,33,INK,1.5); } }
+  },
+  blockChicken: {
+    body(ctx){ stroke(ctx,'M -30 10 q 8 8 16 0 q 8 8 16 0 q 8 8 16 0 M -24 34 q 8 8 16 0 q 8 8 16 0','#d8d8cc',3); },
+    front(ctx){ for (const [x,y,r] of [[-14,-44,9],[0,-50,10],[14,-44,9]]) disk(ctx,x,y,r,RED,INK);
+      shape(ctx,'M -11 32 L 11 32 L 0 47 Z','#ffb03a',32,47,INK,2); disk(ctx,7,51,5,RED,INK); }
+  },
+  blockAstro: {
+    body(ctx){ blockBox(ctx,-22,-4,44,28,3,'#3a4256'); for (const [x,c] of [[-12,'#ff5a5a'],[0,'#7be07b'],[12,'#ffd84a']]) disk(ctx,x,10,4,c,null);
+      blockBox(ctx,-40,-20,16,11,2,'#5b8def'); },
+    front(ctx){ ctx.strokeStyle='#e6b94a'; ctx.lineWidth=4; ctx.beginPath(); ctx.roundRect(-43,-33,86,68,26); ctx.stroke();
+      stroke(ctx,'M 30 -40 L 40 -64',INK,4); disk(ctx,41,-66,5,RED,INK); }
+  },
+  blockPizza: {
+    body(ctx){ shape(ctx,'M -18 -6 L 18 -6 L 0 34 Z','#ffd27a',-6,34,INK,2); stroke(ctx,'M -18 -6 L 18 -6','#c9772f',5);
+      for (const [x,y] of [[-6,2],[6,6],[0,16]]) disk(ctx,x,y,3.5,'#d0402f',null); },
+    front(ctx){ blockBox(ctx,-46,-56,86,20,5,'#e4483f'); blockBox(ctx,14,-40,46,7,3,'#b8322b'); disk(ctx,-2,-58,4,'#ffffff',INK); }
+  }
+};
+
+const BLOCK_ARM = [57, -15, 34, 32];
+const BLOCK_LEG = [26, 62, 36, 30];
+
+function blockBox(ctx, x, y, w, h, depth, front){
+  const d = depth;
+  shape(ctx, `M ${x} ${y} l ${d} ${-d} h ${w} l ${-d} ${d} Z`, front, y-d, y, INK, 2.1);
+  shape(ctx, `M ${x} ${y} l ${d} ${-d} h ${w} l ${-d} ${d} Z`, '#fff5de48', y-d, y, null);
+  shape(ctx, `M ${x+w} ${y} l ${d} ${-d} v ${h} l ${-d} ${d} Z`, front, y, y+h, INK, 2.1);
+  shape(ctx, `M ${x+w} ${y} l ${d} ${-d} v ${h} l ${-d} ${d} Z`, '#11152c50', y, y+h, null);
+  shape(ctx, `M ${x} ${y} h ${w} v ${h} h ${-w} Z`, front, y, y+h, INK, 2.1);
+  ctx.fillStyle = '#fff4e325';
+  ctx.fillRect(x+3, y+3, w-6, 3);
+}
+
+function drawBlockLimb(ctx, skin, kind, side, arm, points, aspect, flip){
+  const {a,b,c,lower} = posedLimb(arm ? BLOCK_ARM : BLOCK_LEG, side, arm, points, aspect, flip);
+  const width = arm ? 29 : 34;
+  for (const [start,end] of [[a,b],[b,c]]){
+    const [dx,dy] = [end[0]-start[0],end[1]-start[1]];
+    ctx.save();
+    ctx.translate(...start);
+    ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
+    blockBox(ctx,-width/2,-4,width,Math.hypot(dx,dy)+8,4,arm ? skin.sleeve : skin.pants);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(...c);
+  ctx.rotate(Math.atan2(lower[1],lower[0])-Math.PI/2);
+  if (arm){
+    const cuff = {blockSanta:'#fff2db',blockSnowman:'#bce2ed',blockReindeer:'#f0d4a5',blockGingerbread:'#fff1d2'}[kind] || skin.cuff || skin.sleeve;
+    if (side === 1) drawCareerTool(ctx, kind);
+    blockBox(ctx,-16,-8,32,9,3,cuff);
+    blockBox(ctx,-15,1,30,19,4,skin.hand);
+    if(kind==='blockGingerbread') stroke(ctx,'M -10 8 l 5 4 l 5 -4 l 5 4 l 5 -4','#fff1d2',2.5);
+  } else {
+    blockBox(ctx,-19,-4,38,24,6,skin.boot);
+    ctx.fillStyle='#f7ead54e';
+    ctx.fillRect(-16,12,32,3);
+  }
+  ctx.restore();
+}
+
+function drawBlockBody(ctx, kind, skin){
+  blockBox(ctx,-47,-28,94,98,10,skin.coat);
+  if (FUNNY[kind]) { FUNNY[kind].body(ctx, skin); return; }
+  if(kind==='blockSanta'){
+    ctx.fillStyle='#fff1dc';
+    ctx.fillRect(-10,-26,20,94);
+    ctx.fillRect(-45,58,90,10);
+    ctx.fillStyle='#2f3043';
+    ctx.fillRect(-46,34,93,16);
+    blockBox(ctx,-12,31,24,22,3,'#f5be60');
+    ctx.fillStyle='#2f3043';
+    ctx.fillRect(-7,37,14,9);
+  } else if(kind==='blockSnowman'){
+    ctx.fillStyle='#ef6d63';
+    ctx.fillRect(-46,-23,91,14);
+    blockBox(ctx,24,-12,18,34,3,'#ef6d63');
+    ctx.fillStyle='#fff4d8';
+    for(let y=-10;y<20;y+=10)ctx.fillRect(26,y,13,3);
+    for(const y of [2,24,45]) blockBox(ctx,-5,y,10,9,2,'#54698c');
+  } else if(kind==='blockReindeer'){
+    blockBox(ctx,-32,-22,64,76,4,'#edd2a5');
+    ctx.fillStyle='#217958';
+    ctx.fillRect(-46,-21,91,14);
+    blockBox(ctx,-11,-14,22,19,4,'#d6a650');
+    disk(ctx,-1,-5,2.4,'#6b473e',null);
+    stroke(ctx,'M -19 36 l 9 -8 l 10 8 l 10 -8 l 9 8','#bc7c52',3);
+  } else {
+    stroke(ctx,'M -39 -17 l 10 7 l 10 -7 l 10 7 l 9 -7 l 9 7 l 10 -7 l 10 7 l 10 -7 M -40 60 l 10 -7 l 10 7 l 10 -7 l 10 7 l 10 -7 l 10 7 l 10 -7 l 10 7',CREAM,3.4);
+    bow(ctx,0,0,['#59b88c','#217958']);
+    for(const [y,color] of [[23,RED],[42,GREEN]]) disk(ctx,0,y,5,color,INK);
+  }
+}
+
+function drawBlockHead(ctx, kind, skin, source, crop, flip, angle){
+  ctx.save();
+  ctx.translate(0,-71);
+  ctx.rotate(angle);
+  if (kind === 'blockReindeer'){
+    const branched='M 33 -32 L 40 -63 L 59 -72 L 59 -89 M 41 -62 L 38 -76 L 47 -85 M 52 -67 L 67 -62 L 76 -69';
+    for (const side of [-1,1]){
+      ctx.save();
+      ctx.scale(side,1);
+      ctx.lineJoin='bevel';
+      stroke(ctx,branched,INK,13);
+      stroke(ctx,branched,'#c79468',9);
+      shape(ctx,'M 39 -33 L 64 -42 L 79 -32 L 56 -14 L 42 -16 Z','#aa6449',-42,-14,INK,2.4);
+      shape(ctx,'M 52 -32 L 66 -34 L 59 -25 L 51 -22 Z','#f3c198',-34,-22,null);
+      ctx.restore();
+    }
+  }
+  FUNNY[kind]?.back?.(ctx);
+  // 둥근 머리: 모서리를 크게 깎은 원통 느낌 + 좌우 명암
+  const head=new Path2D();head.roundRect(-50,-42,100,86,34);
+  ctx.fillStyle=skin.hood;ctx.fill(head);
+  const shade=ctx.createLinearGradient(-50,0,50,0);
+  shade.addColorStop(0,'#ffffff40');shade.addColorStop(.35,'#ffffff00');shade.addColorStop(.75,'#00000000');shade.addColorStop(1,'#0000003a');
+  ctx.fillStyle=shade;ctx.fill(head);
+  ctx.strokeStyle=INK;ctx.lineWidth=2.4;ctx.stroke(head);
+  oval(ctx,-20,-31,13,5,'#ffffff55',null);
+  ctx.fillStyle='#493d48';ctx.beginPath();ctx.roundRect(-41,-31,82,64,24);ctx.fill();
+  if (!drawFace(ctx,source,crop,38,29,flip,angle,22)){
+    ctx.fillStyle='#f7d2a7';
+    ctx.beginPath();ctx.roundRect(-38,-29,76,58,22);ctx.fill();
+    ctx.fillStyle='#3e2b36';
+    ctx.fillRect(-18,-6,6,8);ctx.fillRect(12,-6,6,8);
+    stroke(ctx,'M -8 10 Q 0 16 8 10','#714540',2.2);
+  }
+  if (FUNNY[kind]) { FUNNY[kind].front?.(ctx); ctx.restore(); return; }
+  if(kind==='blockSanta'){
+    shape(ctx,'M -52 -34 L -43 -65 L -12 -86 L 25 -78 L 51 -68 L 54 -53 L 31 -53 L 36 -34 Z',RED,-84,-34,INK,2.5);
+    blockBox(ctx,-52,-44,97,12,4,'#fff3dd');
+    blockBox(ctx,46,-71,17,16,4,'#fff3dd');
+  } else if(kind==='blockSnowman'){
+    blockBox(ctx,-30,-76,56,35,7,'#293549');
+    blockBox(ctx,-31,-52,57,10,4,'#d9585e');
+    blockBox(ctx,-51,-44,96,11,5,'#293549');
+  } else if(kind==='blockReindeer'){
+    oval(ctx,0,32,9,5,RED,INK,1.9);
+    disk(ctx,-2,30,2,'#ffb69f',null);
+  } else {
+    stroke(ctx,'M -44 -38 l 11 -6 l 11 6 l 11 -6 l 11 6 l 11 -6 l 11 6 l 11 -6 l 11 6',CREAM,3);
+    blockBox(ctx,-48,-57,22,15,4,'#f88986');
+    blockBox(ctx,-39,-55,5,11,1,'#ffedda');
+  }
+  ctx.restore();
+}
+
+function drawBlockCharacter(ctx, kind, source, crop, points, aspect, flip, angle){
+  const skin = BLOCK_SKINS[kind];
+  for(const side of [-1,1]) drawBlockLimb(ctx,skin,kind,side,false,points,aspect,flip);
+  drawBlockBody(ctx,kind,skin);
+  for(const side of [-1,1]) drawBlockLimb(ctx,skin,kind,side,true,points,aspect,flip);
+  drawBlockHead(ctx,kind,skin,source,crop,flip,angle);
+}
+
+const CAREER_SKINS = {
+  astronaut: { coat:'#ecf4fd', sleeve:'#dfeef7', pants:'#edf3fe', cuff:'#679edc', hand:'#b8e2f6', boot:'#527cac' },
+  firefighter: { coat:'#314465', sleeve:'#314465', pants:'#293b5b', cuff:'#fddd68', hand:'#f6c38d', boot:'#212937' },
+  chef: { coat:'#fff6e6', sleeve:'#fff6e6', pants:'#5e6c76', cuff:'#d7e3e2', hand:'#f4c48d', boot:'#414347' },
+  footballer: { coat:'#428b78', sleeve:'#56a990', pants:'#5866a0', cuff:'#f0efa9', hand:'#f3be8b', boot:'#423d81' },
+  singer: { coat:'#9569bd', sleeve:'#9668bc', pants:'#46416b', cuff:'#f5b7db', hand:'#f5c397', boot:'#66507f' }
+};
+
+function drawCareerTool(ctx, kind){
+  if (kind === 'chef'){
+    stroke(ctx,'M 3 12 L 3 -27','#583f3c',8);
+    stroke(ctx,'M 3 12 L 3 -27','#c99259',5);
+    oval(ctx,3,-32,9,15,['#e1ae75','#aa794a'],INK,1.9);
+  } else if (kind === 'singer'){
+    stroke(ctx,'M 2 12 L 2 -20','#393348',8.5);
+    oval(ctx,2,-23,8,10,['#efd2f5','#9773b3'],INK,2);
+    stroke(ctx,'M -2 -26 L 5 -26 M -3 -23 L 6 -23','#724c8c',1.5);
+  }
+}
+
+function careerBody(ctx, kind, skin){
+  if (kind === 'astronaut'){
+    blockBox(ctx,-59,-24,112,90,9,'#6b9ccb');
+    blockBox(ctx,-63,-14,18,69,5,'#9fc2df');
+  }
+  blockBox(ctx,-46,-28,92,98,10,skin.coat);
+  if (kind === 'astronaut'){
+    blockBox(ctx,-29,-8,58,37,5,'#abcde4');
+    shape(ctx,'M -20 0 h 17 v 17 h -17 Z','#344d75',0,17,INK,1.5);
+    for(const [x,y,color] of [[7,7,'#f3aa60'],[18,7,'#699e90'],[7,19,'#6895d1'],[18,19,'#d77288']])disk(ctx,x,y,3,color,null);
+    stroke(ctx,'M -28 30 V 44 Q -14 62 8 55 L 22 46','#6087af',4);
+    stroke(ctx,'M -40 62 H 39','#7faad5',6);
+  } else if (kind === 'firefighter'){
+    ctx.fillStyle='#ffdb61';ctx.fillRect(-45,11,90,9);ctx.fillRect(-45,50,90,11);
+    ctx.fillStyle='#fff3c4';ctx.fillRect(-45,13,90,3);ctx.fillRect(-45,53,90,3);
+    stroke(ctx,'M 0 -27 V 69','#151e36',3);
+    blockBox(ctx,12,-13,20,15,2,'#db5660');
+    blockBox(ctx,-36,24,24,22,2,'#273752');
+  } else if (kind === 'chef'){
+    shape(ctx,'M -35 9 H 33 L 41 67 H -42 Z','#9b4d53',9,67,INK,2);
+    stroke(ctx,'M -21 7 L -20 -26 M 20 7 L 20 -26','#883e47',7);
+    shape(ctx,'M -15 37 H 17 V 57 H -15 Z','#bc7376',37,57,INK,1.6);
+    shape(ctx,'M -22 -24 L 23 -24 L 13 -11 L 0 -14 L -13 -10 Z','#e89178',-24,-10);
+  } else if (kind === 'footballer'){
+    stroke(ctx,'M -42 -20 L -27 -7 M 41 -20 L 26 -7','#e4f1b4',6);
+    shape(ctx,'M -14 -24 H 14 L 0 -10 Z','#eff3ce',-24,-10,INK,1.5);
+    stroke(ctx,'M -16 2 h 33 l -17 30','#ebf0ad',5);
+    stroke(ctx,'M -40 56 h 80','#2b715f',5);
+  } else {
+    shape(ctx,'M -14 -24 H 14 L 10 65 H -11 Z','#352e59',-24,65,null);
+    shape(ctx,'M -33 -25 H -16 L -4 19 L -30 4 Z M 33 -25 H 16 L 4 19 L 30 4 Z','#f0b6d6',-25,19,INK,2);
+    for(const [x,y,r] of [[-29,22,8],[28,34,7],[-25,49,5],[27,5,4]])star(ctx,x,y,r);
+    stroke(ctx,'M -41 60 L -16 61 M 17 61 H 40','#cfa6ed',4);
+  }
+}
+
+function careerFace(ctx, source, crop, flip, angle, visor){
+  const rx = visor ? 38 : 34, ry = visor ? 33 : 31, radius = visor ? 23 : 11;
+  const fill = new Path2D();
+  fill.roundRect(-rx-3,-ry-3,rx*2+6,ry*2+6,radius);
+  ctx.fillStyle=visor ? '#455e8d' : '#493d4d';
+  ctx.fill(fill);
+  if (drawFace(ctx,source,crop,rx,ry,flip,angle,radius-2)) return;
+  const fallback = new Path2D();
+  fallback.roundRect(-rx,-ry,rx*2,ry*2,radius-2);
+  ctx.fillStyle='#f7d1a4';
+  ctx.fill(fallback);
+  ctx.fillStyle='#443345';
+  ctx.fillRect(-16,-5,5,7);ctx.fillRect(11,-5,5,7);
+  if (curVariant === 'girl'){ disk(ctx,-22,8,4,'#f4a3a8',null); disk(ctx,22,8,4,'#f4a3a8',null); }
+  stroke(ctx,'M -7 10 Q 0 17 7 10','#714540',2.2);
+}
+
+// 직업 캐릭터 여자아이 버전: 같은 유니폼, 머리 모양만 다름
+let curVariant = 'boy';
+const HAIR = ['#6a4536', '#3a2622'];
+function braid(ctx, pts, r){
+  for (const [x, y] of pts){ oval(ctx, x, y, r, r * 1.15, HAIR, INK, 2.2); stroke(ctx, `M ${x - r * .6} ${y - r * .2} Q ${x} ${y + r * .5} ${x + r * .6} ${y - r * .2}`, '#2a1a18', 1.6); }
+}
+function careerHairBack(ctx, kind){
+  if (curVariant !== 'girl') return;
+  if (kind === 'firefighter'){
+    shape(ctx, 'M 30 -30 Q 68 -22 66 18 Q 64 50 48 64 Q 54 30 38 4 Z', HAIR, -30, 64);
+  } else if (kind === 'chef'){
+    braid(ctx, [[-46, 6], [-50, 20], [-52, 34], [-53, 48]], 9);
+    bow(ctx, -53, 60, RED);
+  } else if (kind === 'footballer'){
+    shape(ctx, 'M 24 -58 Q 72 -66 72 -20 Q 72 12 56 26 Q 60 -10 36 -40 Z', HAIR, -66, 26);
+    disk(ctx, 32, -55, 6, '#e8eaa0', INK);
+  } else if (kind === 'singer'){
+    for (const sd of [-1, 1]) shape(ctx, `M ${sd * 28} -52 Q ${sd * 62} -32 ${sd * 55} 0 Q ${sd * 66} 26 ${sd * 53} 50 Q ${sd * 62} 70 ${sd * 42} 72 L ${sd * 38} -20 Z`, HAIR, -52, 72);
+  }
+}
+function careerHairInner(ctx, kind){
+  if (curVariant !== 'girl' || kind !== 'astronaut') return;
+  for (const sd of [-1, 1]) shape(ctx, `M ${sd * 22} -46 Q ${sd * 52} -30 ${sd * 51} 8 Q ${sd * 50} 34 ${sd * 40} 46 L ${sd * 32} 40 Q ${sd * 36} 0 ${sd * 18} -38 Z`, HAIR, -46, 46);
+  shape(ctx, 'M -36 -36 Q 0 -60 36 -36 Q 0 -46 -36 -36 Z', HAIR, -56, -36);
+}
+function careerHead(ctx, kind, source, crop, flip, angle){
+  ctx.save();
+  ctx.translate(0,-71);
+  ctx.rotate(angle);
+  careerHairBack(ctx, kind);
+  if (kind === 'astronaut'){
+    oval(ctx,0,-1,53,49,['#f7ffff','#a7bed9'],INK,2.8);
+    careerHairInner(ctx, kind);
+    blockBox(ctx,-53,4,9,20,3,'#6e9ad4');
+    blockBox(ctx,44,4,9,20,3,'#6e9ad4');
+  } else {
+    blockBox(ctx,-44,-36,88,78,7,kind==='singer'?'#654b82':'#d8916e');
+  }
+  careerFace(ctx,source,crop,flip,angle,kind==='astronaut');
+  if (kind === 'astronaut'){
+    stroke(ctx,'M -35 -25 Q -16 -41 11 -35','#ffffffb0',3);
+    blockBox(ctx,-39,36,78,10,4,'#75a4d6');
+  } else if (kind === 'firefighter'){
+    shape(ctx,'M -46 -33 L -40 -53 Q -14 -72 20 -65 L 38 -55 L 46 -33 Z',RED,-73,-33);
+    blockBox(ctx,-53,-39,103,10,4,'#ea5860');
+    blockBox(ctx,-10,-61,20,21,3,'#ffda6b');
+    shape(ctx,'M 0 -59 l 6 7 l -6 7 l -6 -7 Z','#bc3f4d',-59,-45,null);
+  } else if (kind === 'chef'){
+    shape(ctx,'M -34 -41 Q -51 -42 -51 -58 Q -50 -70 -37 -73 Q -31 -87 -17 -85 Q -6 -94 5 -87 Q 22 -93 32 -79 Q 52 -78 51 -59 Q 53 -47 35 -43 L 34 -35 H -35 Z',SNOW,-95,-35);
+    blockBox(ctx,-36,-51,72,14,4,'#fff7e2');
+    stroke(ctx,'M -19 -53 v -15 M 0 -54 v -19 M 20 -53 v -13','#b1b9bd',2.7);
+  } else if (kind === 'footballer'){
+    shape(ctx,'M -43 -35 L -48 -49 L -28 -63 L 4 -68 L 31 -58 L 44 -41 L 43 -32 L 20 -41 L 4 -33 L -11 -40 L -27 -34 Z','#553b54',-69,-32);
+    shape(ctx,'M -43 -43 Q 0 -49 45 -40 L 44 -32 Q 2 -43 -44 -35 Z','#e8eaa0',-49,-32);
+  } else {
+    shape(ctx,'M -44 -39 L -46 -56 L -21 -69 L 10 -72 L 33 -61 L 45 -35 L 27 -39 L 23 -49 L -1 -40 L -15 -47 L -28 -35 Z','#433350',-73,-35);
+    star(ctx,34,-45,11);
+    for (const side of [-1,1]){
+      oval(ctx,side*42,3,7,11,'#e5acd5',INK,2);
+      disk(ctx,side*43,3,3,'#fce3aa',null);
+    }
+  }
+  ctx.restore();
+}
+
+function drawCareerCharacter(ctx,kind,source,crop,points,aspect,flip,angle){
+  const skin=CAREER_SKINS[kind];
+  for(const side of [-1,1])drawBlockLimb(ctx,skin,kind,side,false,points,aspect,flip);
+  careerBody(ctx,kind,skin);
+  for(const side of [-1,1])drawBlockLimb(ctx,skin,kind,side,true,points,aspect,flip);
+  careerHead(ctx,kind,source,crop,flip,angle);
+  if(kind==='footballer'){
+    disk(ctx,67,135,16,'#fbfaf0',INK);
+    shape(ctx,'M 67 128 L 74 133 L 71 141 L 63 141 L 60 134 Z','#42405c',128,141,null);
+    stroke(ctx,'M 67 128 L 66 120 M 74 133 l 7 -3 M 71 141 l 6 6 M 63 141 l -6 6 M 60 134 l -8 -4','#777286',1.7);
+  }
+}
+
+// ===== 겨울 간식 세트 =====
+const SNACKS = {
+  taiyaki: { arm:[92, 4, 30, 28], leg:[30, 40, 34, 30], limb:'#c98a4a', hand:['#c27530','#8a4a1c'], face:[-46, -8] },
+  sweetpotato: { arm:[50, 0, 30, 28], leg:[20, 84, 26, 24], limb:'#8a3a5e', hand:['#93436a','#5e1f3c'], face:[-7, -32] },
+  bun: { arm:[82, 0, 30, 28], leg:[28, 56, 32, 30], limb:'#d8b88e', hand:['#d4a877','#9c7444'], face:[0, -18] },
+  odeng: { arm:[54, -24, 30, 28], leg:[18, 82, 26, 24], limb:'#cf9852', hand:['#c98a40','#8d5a22'], face:[-8, -53] },
+  tangerine: { arm:[84, -8, 30, 28], leg:[26, 62, 32, 30], limb:'#e88a3a', hand:['#e5772a','#a84c12'], face:[0, -14] }
+};
+function snackLimb(ctx, kind, side, isArm, points, aspect, flip){
+  const sp = SNACKS[kind];
+  const {a, b, c, lower} = posedLimb(isArm ? sp.arm : sp.leg, side, isArm, points, aspect, flip);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, col] of [[13, INK], [8.5, sp.limb]]){
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c);
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+  }
+  ctx.save(); ctx.translate(...c); ctx.rotate(Math.atan2(lower[1], lower[0]) - Math.PI / 2);
+  if (isArm) oval(ctx, 0, 5, 9, 10, sp.hand); else oval(ctx, side * 5, 5, 15, 8.5, sp.hand);
+  ctx.restore();
+}
+function snackFace(ctx, source, crop, flip, angle, x, y){
+  const rx = 31, ry = 29, r = 17;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  const frame = new Path2D(); frame.roundRect(-rx - 2, -ry - 2, rx * 2 + 4, ry * 2 + 4, r + 2);
+  ctx.fillStyle = '#493d4d'; ctx.fill(frame);
+  if (!drawFace(ctx, source, crop, rx, ry, flip, angle, r)){
+    const f = new Path2D(); f.roundRect(-rx, -ry, rx * 2, ry * 2, r);
+    ctx.fillStyle = paint(ctx, ['#ffe0bf', '#f3bd8f'], -ry, ry); ctx.fill(f);
+    disk(ctx, -11, -3, 3.4, '#3e2b36', null); disk(ctx, 11, -3, 3.4, '#3e2b36', null);
+    disk(ctx, -19, 7, 4.5, '#f4a3a8', null); disk(ctx, 19, 7, 4.5, '#f4a3a8', null);
+    stroke(ctx, 'M -7 9 Q 0 15 7 9', '#714540', 2.2);
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke(frame);
+  ctx.restore();
+}
+const SNACK_BODY = {
+  taiyaki(ctx){
+    // 지느러미 (뒤)
+    shape(ctx, 'M -24 -52 Q 2 -84 44 -54 Q 18 -50 -6 -44 Z', ['#e9a24c', '#b4621f'], -84, -44);
+    shape(ctx, 'M -10 40 Q 16 64 40 38 Q 18 40 0 34 Z', ['#e9a24c', '#b4621f'], 34, 64);
+    // 몸통 + 꼬리
+    shape(ctx, 'M -100 -8 Q -96 -58 -36 -62 Q 26 -64 60 -30 L 98 -64 Q 116 -24 112 2 Q 116 26 98 52 L 60 18 Q 26 50 -36 46 Q -96 44 -100 -8 Z', ['#f6bf68', '#bd6b22'], -64, 52);
+    // 꼬리 결
+    stroke(ctx, 'M 72 -36 L 96 -14 M 70 4 L 104 4 M 72 14 L 96 36', '#a35a1d', 3);
+    // 머리/몸 경계
+    stroke(ctx, 'M -22 -58 Q -6 -8 -22 42', '#a35a1d', 3.5);
+    // 비늘
+    for (const [y0, off] of [[-40, 0], [-20, 8], [0, 0], [20, 8]]){
+      for (let x = -12 + off; x < 54; x += 16){
+        if (x > 46 && Math.abs(y0) > 25) continue;
+        stroke(ctx, `M ${x} ${y0} q 8 9 16 0`, '#a35a1d', 3);
+      }
+    }
+    // 반짝임
+    stroke(ctx, 'M -84 -26 Q -78 -46 -56 -52', '#ffe2a8', 4);
+  },
+  sweetpotato(ctx){
+    ctx.save(); ctx.rotate(-.18); ctx.scale(.82, .82);
+    // 껍질
+    shape(ctx, 'M 0 -128 Q 74 -92 64 0 Q 56 84 0 118 Q -56 84 -64 0 Q -74 -92 0 -128 Z', ['#b0577c', '#5a1c39'], -128, 118);
+    stroke(ctx, 'M -40 30 q 10 6 22 2 M 18 60 q 12 4 22 -4 M -30 76 q 10 4 18 0 M 30 10 q 10 4 18 -2', '#6d2848', 3);
+    // 벌어진 속살
+    shape(ctx, 'M -46 -78 L -34 -96 L -18 -86 L -4 -104 L 12 -88 L 28 -100 L 44 -80 Q 54 -24 32 14 Q 0 28 -32 14 Q -56 -24 -46 -78 Z', ['#ffd45a', '#f0871c'], -104, 28);
+    // 찢어진 껍질 가장자리
+    stroke(ctx, 'M -46 -78 L -34 -96 L -18 -86 L -4 -104 L 12 -88 L 28 -100 L 44 -80', '#5a1c39', 4);
+    stroke(ctx, 'M -36 -60 Q -30 -70 -20 -72', '#fff2b8', 3);
+    ctx.restore();
+  },
+  bun(ctx){
+    // 종이
+    shape(ctx, 'M -100 34 L -72 64 L 70 66 L 100 32 L 80 44 Q 0 52 -80 44 Z', ['#ffffff', '#e2e4e8'], 32, 66, '#9aa0a8', 2);
+    // 빵
+    shape(ctx, 'M -86 20 Q -96 -40 -44 -76 Q -16 -94 0 -92 Q 16 -94 44 -76 Q 96 -40 86 20 Q 80 52 0 52 Q -80 52 -86 20 Z', ['#fffaf0', '#e5cfa6'], -94, 52);
+    // 주름
+    stroke(ctx, 'M 0 -90 Q -10 -76 -30 -70 M 0 -90 Q 10 -76 30 -70 M 0 -90 Q -22 -82 -50 -62 M 0 -90 Q 22 -82 50 -62 M 0 -90 Q 0 -80 0 -68', '#cdb487', 3);
+    disk(ctx, 0, -90, 6, ['#fff6e2', '#dcc396'], INK);
+    stroke(ctx, 'M -66 -30 Q -70 -10 -64 6', '#ffffff', 5);
+  },
+  odeng(ctx){
+    ctx.save(); ctx.scale(.85, .85);
+    // 꼬치
+    stroke(ctx, 'M 0 -150 L 0 118', INK, 11);
+    stroke(ctx, 'M 0 -150 L 0 118', '#d9a35a', 7);
+    // 접힌 어묵 4겹
+    const folds = [[-62, -10, .1], [-14, 12, -.12], [32, -10, .12], [76, 8, -.08]];
+    for (let i = folds.length - 1; i >= 0; i--){
+      const [y, x, rot] = folds[i];
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      const p = new Path2D(); p.roundRect(-58, -27, 116, 54, 24);
+      ctx.fillStyle = paint(ctx, ['#f8d595', '#c98b3e'], -27, 27); ctx.fill(p);
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.7; ctx.stroke(p);
+      stroke(ctx, 'M -44 -10 q 6 4 12 0 M 18 8 q 6 4 12 0 M -10 14 q 5 3 10 0', '#b07832', 2.4);
+      stroke(ctx, 'M -46 -18 Q -20 -24 10 -21', '#fff0c8', 3);
+      ctx.restore();
+    }
+    // 꼬치 윗부분이 위로 보이게
+    stroke(ctx, 'M 0 -150 L 0 -92', INK, 11);
+    stroke(ctx, 'M 0 -150 L 0 -92', '#d9a35a', 7);
+    ctx.restore();
+  },
+  tangerine(ctx){
+    // 귤
+    oval(ctx, 0, -14, 88, 82, ['#ffb347', '#e05a0c']);
+    for (const [x, y] of [[-50, -50], [-62, 6], [-30, 40], [10, 52], [52, 30], [64, -20], [40, -60], [-10, -70], [-40, -20], [24, -30], [-14, 20], [36, 6]]) disk(ctx, x, y, 2.2, '#c9500d80', null);
+    oval(ctx, -46, -52, 18, 10, '#ffffff55', null);
+    // 꼭지 + 잎
+    shape(ctx, 'M 4 -92 Q 40 -126 78 -104 Q 52 -78 10 -90 Z', ['#5fc05a', '#1f7a3a'], -126, -78);
+    stroke(ctx, 'M 10 -92 Q 40 -104 70 -103', '#1d6a33', 2);
+    oval(ctx, 0, -94, 9, 6, ['#7b9b3a', '#4b6a1e']);
+    // 살짝 벗겨진 껍질
+    shape(ctx, 'M 46 40 Q 80 30 102 52 Q 92 74 64 70 Q 52 62 46 40 Z', ['#fff3dc', '#f6d7a8'], 30, 74);
+    shape(ctx, 'M 50 44 Q 76 40 96 54 Q 104 48 106 40 Q 90 30 66 30 Z', ['#ffb347', '#e05a0c'], 28, 56);
+  }
+};
+function drawSnack(ctx, kind, source, crop, points, aspect, flip, angle){
+  for (const side of [-1, 1]) snackLimb(ctx, kind, side, false, points, aspect, flip);
+  SNACK_BODY[kind](ctx);
+  snackFace(ctx, source, crop, flip, angle, ...SNACKS[kind].face);
+  // 팔은 몸 가장자리에서 나와서 앞에 그림 (들면 얼굴 옆으로 올라감)
+  for (const side of [-1, 1]) snackLimb(ctx, kind, side, true, points, aspect, flip);
+}
 /** Draws one character and returns false only for invalid character or placement. */
 function drawChristmasCharacter(ctx, {
   kind = 'snowman', x = 0, y = 0, size = 320,
-  source, keypoints, faceRect, mirror = true, sourceAspect
+  source, keypoints, faceRect, mirror = true, sourceAspect, variant = 'boy'
 } = {}) {
   if (!Object.hasOwn(christmasCharacters, kind) || ![x, y, size].every(Number.isFinite) || size <= 0) return false;
   const [w, h] = imageDimensions(source);
   const aspect = sourceAspect > 0 ? sourceAspect : w && h ? w / h : 1;
   const flip = mirror ? -1 : 1;
   const angle = headAngle(keypoints, aspect, flip);
+  curVariant = variant;
   const crop = faceRect ?? (w && h ? faceFromPose(keypoints, w, h) : null);
   ctx.save();
   try {
@@ -791,10 +1408,18 @@ function drawChristmasCharacter(ctx, {
     ctx.scale(size / 320, size / 320);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (const side of [-1, 1]) drawLimb(ctx, kind, side, false, keypoints, aspect, flip);
-    drawBody(ctx, kind);
-    for (const side of [-1, 1]) drawLimb(ctx, kind, side, true, keypoints, aspect, flip);
-    drawHead(ctx, kind, source, crop, flip, angle);
+    if (Object.hasOwn(SNACKS, kind)) {
+      drawSnack(ctx, kind, source, crop, keypoints, aspect, flip, angle);
+    } else if (Object.hasOwn(CAREER_SKINS, kind)) {
+      drawCareerCharacter(ctx, kind, source, crop, keypoints, aspect, flip, angle);
+    } else if (Object.hasOwn(BLOCK_SKINS, kind)) {
+      drawBlockCharacter(ctx, kind, source, crop, keypoints, aspect, flip, angle);
+    } else {
+      for (const side of [-1, 1]) drawLimb(ctx, kind, side, false, keypoints, aspect, flip);
+      drawBody(ctx, kind);
+      for (const side of [-1, 1]) drawLimb(ctx, kind, side, true, keypoints, aspect, flip);
+      drawHead(ctx, kind, source, crop, flip, angle);
+    }
   } finally {
     ctx.restore();
   }
@@ -803,7 +1428,7 @@ function drawChristmasCharacter(ctx, {
 
 return {drawChristmasCharacter,christmasCharacters};
 })();
-const KIND={snow:'snowman',ginger:'gingerbread',deer:'reindeer',penguin:'penguin',tree:'tree',elf:'elf'};
+const KIND={taiyaki:'taiyaki',potato:'sweetpotato',bun:'bun',odeng:'odeng',tangerine:'tangerine',cAstro:'astronaut',fire:'firefighter',chef:'chef',soccer:'footballer',singer:'singer',banana:'blockBanana',dino:'blockDino',shark:'blockShark',chicken:'blockChicken',astro:'blockAstro',pizza:'blockPizza',santa:'santa',bear:'bear',gift:'gift',angel:'angel',nut:'nutcracker',cat:'cat',snow:'snowman',ginger:'gingerbread',deer:'reindeer',penguin:'penguin',tree:'tree',elf:'elf'};
 // MediaPipe 33점 → MoveNet 17점 순서
 const MN=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28];
 const toMN=lm=>MN.map(i=>({x:lm[i].x,y:lm[i].y,visibility:lm[i].v}));
@@ -822,6 +1447,8 @@ function demoMN(t,ph){
 
 /* ---------- tracking ---------- */
 let tracks=[],nextIdx=0,lastSeen=0,lm=null,lastVT=-1,lastDet=0;
+// 날짜마다 6종이 순서대로 돌아감
+const NAME={snow:'눈사람',ginger:'진저쿠키',deer:'루돌프',penguin:'펭귄',tree:'트리',elf:'요정',santa:'산타',bear:'북극곰',gift:'선물상자',angel:'천사',nut:'호두까기 병정',cat:'고양이',banana:'바나나',dino:'공룡',shark:'상어',chicken:'닭',astro:'우주비행사',pizza:'피자 배달부',cAstro:'우주탐험가',fire:'소방관',chef:'셰프',soccer:'축구선수',singer:'가수',taiyaki:'붕어빵',potato:'군고구마',bun:'찐빵',odeng:'어묵꼬치',tangerine:'귤'};
 function pickChar(){
   if(S.chars==='cycle'){
     // 지금 화면에 없는 캐릭터부터 배정 (6명이면 6종 모두 다르게)
@@ -850,6 +1477,7 @@ function smooth(tr,n,t){
   tr.lm=n.map((q,i)=>{const face=i<=10,mc=face?2.5:.9,b=face?8:5,o=prev[i]||q;
     return{x:oe(tr.f[i].x,q.x,t,mc,b),y:oe(tr.f[i].y,q.y,t,mc,b),v:o.v+(q.v-o.v)*.3}});
 }
+let girlNext=Math.random()<.5; // 직업 캐릭터 남녀 번갈아 배정
 function updateTracks(poses,now){
   const dt=now-(lastDet||now);lastDet=now;
   const cen=p=>mid(p[11],p[12]);
@@ -869,6 +1497,7 @@ function updateTracks(poses,now){
     if(usedT.has(ti)||used.has(ci))continue;
     usedT.add(ti);used.add(ci);
     const tr=tracks[ti];tr.seen=now;smooth(tr,cands[ci],now);
+    if(S.mimic)crouchCheck(tr,now);
     if(S.gesture){
       const L=tr.lm,up=L[15].v>.5&&L[16].v>.5&&L[15].y<L[0].y&&L[16].y<L[0].y;
       tr.hold=up?tr.hold+dt:0;
@@ -879,13 +1508,36 @@ function updateTracks(poses,now){
   tracks=tracks.filter(t=>now-t.seen<1500);
   cands.forEach((p,i)=>{
     if(used.has(i)||tracks.length>=S.max)return;
-    const tr={lm:p,ch:pickChar(),swap:now,seen:now,hold:0};smooth(tr,p,now);tracks.push(tr);
+    girlNext=!girlNext;const tr={lm:p,ch:pickChar(),swap:now,seen:now,hold:0,v:girlNext};smooth(tr,p,now);tracks.push(tr);
     const k=kp(p.map(toPx));burst(k.tc.x,k.tc.y,46,k.T*.5);
   });
   if(tracks.length)lastSeen=now;
 }
 
 /* ---------- render ---------- */
+// 얼굴 숨김 모드용 캐릭터 얼굴 (256×256)
+const FACES=(()=>{
+  const mk=(bg,fn)=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,256,256);g.lineCap='round';g.lineJoin='round';fn(g);return c};
+  const dot=(g,x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+  const eyes=(g,col='#2b2024',y=112)=>{for(const x of [94,162]){dot(g,x,y,14,col);dot(g,x-4,y-5,4.5,'#fff')}};
+  const cheeks=(g,y=146,col='rgba(255,120,140,.45)')=>{dot(g,70,y,16,col);dot(g,186,y,16,col)};
+  const smile=(g,col='#2b2024',w=7,y=150,r=26)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.arc(128,y,r,.25,Math.PI-.25);g.stroke()};
+  return {
+    snow:mk('#fbfdff',g=>{eyes(g,'#24242c');cheeks(g);g.fillStyle='#f28a2e';g.strokeStyle='#b4520c';g.lineWidth=4;g.beginPath();g.moveTo(124,130);g.lineTo(196,146);g.lineTo(124,154);g.closePath();g.fill();g.stroke();
+      for(let i=-2;i<=2;i++)dot(g,128+i*17,186-Math.abs(i)*i*0+(-(i*i)*2.5)+0,5.5,'#24242c')}),
+    ginger:mk('#e6a05c',g=>{for(const x of [94,162]){dot(g,x,112,15,'#fff6e8');dot(g,x,114,9,'#4a2410')}cheeks(g,146,'rgba(230,80,90,.45)');smile(g,'#fff6e8',8,146,30)}),
+    deer:mk('#cf9461',g=>{g.fillStyle='#f6d6ad';g.beginPath();g.ellipse(128,176,72,52,0,0,7);g.fill();eyes(g,'#2b1a10',104);cheeks(g,150);smile(g,'#2b1a10',6,184,20)}),
+    penguin:mk('#ffffff',g=>{eyes(g,'#1c1f2b');cheeks(g,150);g.fillStyle='#f59a23';g.strokeStyle='#b0620c';g.lineWidth=4;g.beginPath();g.moveTo(108,138);g.lineTo(148,138);g.lineTo(128,166);g.closePath();g.fill();g.stroke()}),
+    tree:mk('#9be09a',g=>{eyes(g,'#1e3a22');cheeks(g);smile(g,'#1e3a22',7);for(const [x,y,c] of [[52,70,'#ff5a5a'],[204,78,'#ffd84a'],[60,206,'#7c8cf0'],[200,200,'#ff5a5a']])dot(g,x,y,9,c)}),
+    santa:mk('#ffd9b5',g=>{eyes(g);cheeks(g,140,'rgba(255,90,110,.55)');g.fillStyle='#fff';g.strokeStyle='#c9d6e2';g.lineWidth=4;for(const x of [100,156]){g.beginPath();g.ellipse(x,172,34,16,x<128?.25:-.25,0,7);g.fill();g.stroke()}}),
+    bear:mk('#fffaf0',g=>{eyes(g,'#2b2024',108);cheeks(g,150);g.fillStyle='#2b2024';g.beginPath();g.ellipse(128,150,20,14,0,0,7);g.fill();g.strokeStyle='#2b2024';g.lineWidth=6;g.beginPath();g.moveTo(128,162);g.lineTo(128,178);g.moveTo(108,184);g.quadraticCurveTo(128,196,128,178);g.quadraticCurveTo(128,196,148,184);g.stroke()}),
+    gift:mk('#ffe6c4',g=>{eyes(g);cheeks(g);smile(g,'#2b2024',8,146,34);for(const [x,y] of [[50,60],[206,64],[196,206]]){g.fillStyle='#ffd84a';g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?5:13;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.fill()}}),
+    angel:mk('#ffe3c8',g=>{g.strokeStyle='#2b2024';g.lineWidth=7;for(const x of [94,162]){g.beginPath();g.arc(x,118,15,Math.PI*1.1,Math.PI*1.9);g.stroke()}cheeks(g,146);smile(g,'#c0505a',7,150,22)}),
+    nut:mk('#ffd9b5',g=>{eyes(g);dot(g,70,146,20,'rgba(230,40,60,.55)');dot(g,186,146,20,'rgba(230,40,60,.55)');g.fillStyle='#2b2024';for(const x of [100,156]){g.beginPath();g.ellipse(x,160,30,11,x<128?-.2:.2,0,7);g.fill()}g.fillStyle='#fff';g.strokeStyle='#2b2024';g.lineWidth=4;g.fillRect(100,176,56,24);g.strokeRect(100,176,56,24);for(const x of [114,128,142]){g.beginPath();g.moveTo(x,176);g.lineTo(x,200);g.stroke()}}),
+    cat:mk('#f8b06a',g=>{eyes(g,'#2b2024',112);cheeks(g,150);g.fillStyle='#f57a8a';g.beginPath();g.moveTo(116,142);g.lineTo(140,142);g.lineTo(128,156);g.closePath();g.fill();g.strokeStyle='#2b2024';g.lineWidth=5;g.beginPath();g.moveTo(128,156);g.quadraticCurveTo(118,174,104,166);g.moveTo(128,156);g.quadraticCurveTo(138,174,152,166);g.stroke();g.lineWidth=3;for(const [a,b,c,d] of [[20,140,80,148],[20,166,80,160],[236,140,176,148],[236,166,176,160]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}}),
+    elf:mk('#ffd9b5',g=>{eyes(g);cheeks(g,148);for(const [x,y] of [[78,132],[90,140],[166,140],[178,132]])dot(g,x,y,3.5,'#c47a4a');smile(g,'#8a3b2c',8,146,32)}),
+  };
+})();
 // 카메라에서 얼굴 잘라오는 범위: 이마·머리카락까지 들어가게 넉넉히 (기본값은 너무 좁아서 이마가 잘림)
 function faceRectFor(lm){
   const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return null;
@@ -897,18 +1549,61 @@ function faceRectFor(lm){
   const ex=(l.x+r.x)/2,ey=(l.y+r.y)/2,cx=N.v>.35?ex*.75+N.x*w*.25:ex;
   return {x:cx-width/2,y:ey-height*.5,width,height};
 }
+// 쪼그려 앉았는지: 서 있을 때 코 높이를 기억해 두고, 그보다 몸통 절반 이상 내려가면 '웅크림'
+function crouchCheck(tr,now){
+  const L=tr.lm,dt=Math.min(200,now-(tr.ct||now));tr.ct=now;
+  if(L[0].v<.4)return;
+  const ny=L[0].y;
+  if(!tr.crouch)tr.base=tr.base==null?ny:Math.min(ny,tr.base+dt*.00004);
+  const sh=mid(L[11],L[12]),hipOK=L[23].v>.5&&L[24].v>.5;
+  const torso=hipOK?dist(sh,mid(L[23],L[24])):dist(L[11],L[12])*1.4;
+  const th=Math.max(.1,torso*.5),drop=ny-tr.base;
+  if(!tr.crouch&&drop>th&&now-(tr.popT||0)>800){tr.crouch=true;tr.boxT=now}
+  else if(tr.crouch&&drop<th*.5){tr.crouch=false;tr.popT=now;tr.ch=ORDER[(ORDER.indexOf(tr.ch)+1)%ORDER.length];tr.swap=now;tr.popPending=true}
+}
+// 선물상자 (open<0: 닫힌 채 꿈틀, open>=0: 일어선 뒤 경과 초 → 뚜껑이 날아가고 상자는 사라짐)
+function giftBox(x,gy,w,t,open){
+  const h=w*.72,closed=open<0,wob=closed?Math.sin(t/140)*.04:0,fade=closed?1:clamp(1-(open-.25)/.45,0,1);
+  const lw=Math.max(2,w*.02);
+  ctx.save();ctx.globalAlpha*=fade;ctx.translate(x,gy);ctx.rotate(wob);
+  ctx.fillStyle='rgba(10,20,60,.22)';ctx.beginPath();ctx.ellipse(0,0,w*.62,w*.1,0,0,7);ctx.fill();
+  const g=ctx.createLinearGradient(0,-h,0,0);g.addColorStop(0,'#ef5a73');g.addColorStop(1,'#b5233f');
+  rr2(-w/2,-h,w,h,w*.05,g,'#5a1020',lw);
+  ctx.fillStyle='#ffd27a';ctx.fillRect(-w*.08,-h,w*.16,h);
+  ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(-w*.42,-h*.88,w*.18,h*.05);
+  if(closed){const blink=(t%3200)<140?.15:1;ctx.fillStyle='#3a1220';for(const sx of [-.27,.27]){ctx.beginPath();ctx.ellipse(sx*w,-h*.5,w*.05,w*.065*blink,0,0,7);ctx.fill()}}
+  ctx.save();ctx.translate(closed?0:open*w*.5,-h-(closed?0:open*w*1.8));ctx.rotate(closed?0:open*1.3);
+  rr2(-w*.56,-w*.2,w*1.12,w*.2,w*.04,'#f88a9a','#5a1020',lw);
+  ctx.fillStyle='#ffd27a';ctx.fillRect(-w*.08,-w*.2,w*.16,w*.2);
+  ctx.strokeStyle='#a0701a';ctx.lineWidth=lw*.8;
+  for(const sg of [-1,1]){ctx.beginPath();ctx.ellipse(sg*w*.16,-w*.28,w*.16,w*.09,sg*.35,0,7);ctx.fillStyle='#ffd27a';ctx.fill();ctx.stroke()}
+  ctx.beginPath();ctx.arc(0,-w*.25,w*.06,0,7);ctx.fill();ctx.stroke();
+  ctx.restore();ctx.restore();
+}
 function drawTrack(tr,t){
   const k=kp(tr.lm.map(toPx));
   // 캐릭터 크기: 어깨 너비 기준, 부드럽게 변하도록
   // 캠 높이·거리와 상관없이 캐릭터가 화면 안에 통째로 보이게:
   // 좌우는 사람을 따라가고, 발은 눈밭 바닥선에 세움
-  const target=clamp(k.T*2.45,H*.42,H*.86);tr.sz=tr.sz?tr.sz+(target-tr.sz)*.15:target;
+  const target=clamp(k.T*2.45,H*.3,H*.86);tr.sz=tr.sz?tr.sz+(target-tr.sz)*.15:target;
   const size=tr.sz,cx=clamp(k.sh.x,size*.35,W-size*.35),cy=H*.95-size*.43;
   const s=(t-tr.swap)/1000,p=Math.min(1,s/.45),x=p-1,sc=p<1?Math.max(.05,1+2.7*x*x*x+1.7*x*x):1;
-  const gone=t-tr.seen;ctx.save();ctx.globalAlpha=gone<800?1:clamp(1-(gone-800)/700,0,1);
+  const gone=t-tr.seen,alpha=gone<800?1:clamp(1-(gone-800)/700,0,1);
+  const boxW=clamp(size*.5,120,W*.3),gy=H*.95;
+  if(tr.crouch){
+    const bt=(t-tr.boxT)/1000;
+    ctx.save();ctx.globalAlpha=alpha;giftBox(cx,gy,boxW*Math.min(1,.3+bt*3),t,-1);ctx.restore();
+    if(bt<1.6){const fs=clamp(size*.08,20,56);ctx.save();ctx.globalAlpha=bt<1.2?1:(1.6-bt)/.4;txt('선물상자로 숨기!',cx,gy-boxW*1.05,fs,'#fff','#8f1520');ctx.restore()}
+    return;
+  }
+  if(tr.popPending){tr.popPending=false;burst(cx,gy-boxW*.8,60,boxW*.45)}
+  ctx.save();ctx.globalAlpha=alpha;
   ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
-  XC.drawChristmasCharacter(ctx,{kind:KIND[tr.ch],x:cx,y:cy,size,source:video,keypoints:toMN(tr.lm),mirror:S.mirror,faceRect:faceRectFor(tr.lm)||undefined});
+  const hide=S.face==='char';
+  XC.drawChristmasCharacter(ctx,{kind:KIND[tr.ch],x:cx,y:cy,size,source:hide?(FACES[tr.ch]||null):video,keypoints:toMN(tr.lm),mirror:S.mirror,variant:tr.v?'girl':'boy',sourceAspect:hide?(video.videoWidth/video.videoHeight||16/9):undefined,faceRect:hide?{x:0,y:0,width:256,height:256}:(faceRectFor(tr.lm)||undefined)});
   ctx.restore();
+  const pt=(t-(tr.popT||-1e9))/1000;
+  if(pt<.75){ctx.save();ctx.globalAlpha=alpha;giftBox(cx,H*.95,boxW,t,pt);ctx.restore()}
   const hy=cy-size*.22,hr=size*.16;
   if(tr.hold>0){ctx.beginPath();ctx.arc(cx,hy,hr*1.5,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,tr.hold/650));ctx.strokeStyle='#ffd84a';ctx.lineWidth=Math.max(4,hr*.12);ctx.lineCap='round';ctx.stroke()}
   if(s<2.4){
@@ -934,18 +1629,20 @@ function idle(t,a){
   const u=Math.min(H*.12,W*.085);
   const off=Math.floor(t/4000)*3;
   const sz=Math.min(H*.44,W*.26);
-  [0,1,2].forEach(i=>XC.drawChristmasCharacter(ctx,{kind:KIND[ORDER[(off+i)%ORDER.length]],x:W*(.5+(i-1)*.27),y:H*.5+Math.sin(t/320+i*1.7)*4,size:sz,source:fakeFace,keypoints:demoMN(t,i*1.7)}));
+  [0,1,2].forEach(i=>{const c=ORDER[(off+i)%ORDER.length],hide=S.face==='char';
+    XC.drawChristmasCharacter(ctx,{kind:KIND[c],x:W*(.5+(i-1)*.27),y:H*.5+Math.sin(t/320+i*1.7)*4,size:sz,source:hide?FACES[c]:fakeFace,keypoints:demoMN(t,i*1.7),variant:i%2?'girl':'boy',faceRect:hide?{x:0,y:0,width:256,height:256}:undefined,sourceAspect:hide?640/480:undefined})});
   const fs=clamp(W*.05,26,72);
   txt('TV 앞에 서 보세요!',W/2,H*.86+Math.sin(t/400)*6,fs,'#fff','#b3202b');
-  txt('얼굴 쏙! 눈사람 · 루돌프 · 펭귄 · 요정으로 변신',W/2,H*.86+fs*1.05,fs*.5,'#ffe9a8','rgba(0,0,0,.35)');
+  txt('오늘의 친구들: '+ORDER.slice(0,6).map(c=>NAME[c]).join(' · '),W/2,H*.86+fs*1.05,fs*.5,'#ffe9a8','rgba(0,0,0,.35)');
   ctx.restore();
 }
 let lastT=performance.now(),idleA=1;
 // 속도 표시 (설정 창)
 let frames=0,detMs=0,engine='-';
-setInterval(()=>{if(lm){const f=frames;$('perf').textContent=`화면 ${f}fps · 인식 ${detMs.toFixed(0)}ms · 인식엔진 ${engine}${f<20?' → 느려요: 최대 인원을 줄여 보세요':''}`}frames=0},1000);
+setInterval(()=>{$('setToday').textContent=S.set==='alt'?`(오늘은 ${setIdx()+1}세트)`:'';if(lm){const f=frames;$('perf').textContent=`화면 ${f}fps · 인식 ${detMs.toFixed(0)}ms · 인식엔진 ${engine}${f<20?' → 느려요: 최대 인원을 줄여 보세요':''}`}frames=0},1000);
 function frame(t){
   frames++;
+  ORDER=curSet();
   const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
   if(lm&&video.readyState>=2&&video.currentTime!==lastVT){
     lastVT=video.currentTime;
@@ -969,7 +1666,7 @@ function frame(t){
   const want=(!tracks.length&&t-lastSeen>1200)?1:0;
   idleA+=(want-idleA)*Math.min(1,dt*4);
   if(idleA>.02)idle(t,idleA);
-  else if(S.gesture&&tracks.length)txt('두 손을 머리 위로 번쩍! → 다른 캐릭터로 변신',W/2,H-clamp(W*.02,14,28),clamp(W*.022,15,30),'rgba(255,255,255,.85)','rgba(0,0,0,.35)');
+  else if(tracks.length&&(S.gesture||S.mimic))txt((S.mimic&&(!S.gesture||Math.floor(t/5000)%2))?'쪼그려 앉으면 선물상자로 쏙! 일어나면 짠!':'두 손을 머리 위로 번쩍! → 다른 캐릭터로 변신',W/2,H-clamp(W*.02,14,28),clamp(W*.022,15,30),'rgba(255,255,255,.85)','rgba(0,0,0,.35)');
   parts=parts.filter(p=>(p.life-=dt*1.1)>0);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.r*20*dt;ctx.globalAlpha=Math.min(1,p.life*1.5);star(ctx,p.x,p.y,p.r*(.6+p.life*.6),p.c)}
   ctx.globalAlpha=1;ctx.fillStyle='rgba(255,255,255,.85)';
@@ -1033,12 +1730,13 @@ $('go').onclick=async()=>{
 /* ---------- settings UI ---------- */
 const panel=$('panel'),gear=$('gear');
 const bind=(id,key,conv=v=>v,prop='value')=>{const el=$(id);el[prop]=S[key];el.addEventListener(el.type==='text'?'input':'change',()=>{S[key]=conv(el[prop]);save();onSet(key)})};
-bind('sChars','chars');bind('sBg','bg');bind('sMax','max',Number);bind('sCam','cam');bind('sRes','res');
-bind('sMirror','mirror',Boolean,'checked');bind('sGesture','gesture',Boolean,'checked');
+bind('sChars','chars');bind('sBg','bg');bind('sMax','max',Number);bind('sCam','cam');bind('sRes','res');bind('sFace','face');bind('sSet','set');
+bind('sMirror','mirror',Boolean,'checked');bind('sGesture','gesture',Boolean,'checked');bind('sMimic','mimic',Boolean,'checked');
 bind('sTitle','title');bind('sSub','sub');
 async function onSet(key){
   if(key==='max'){lm?.setOptions?.({numPoses:S.max});tracks=tracks.slice(0,S.max)}
   if(key==='chars'){nextIdx=0;tracks.forEach(tr=>{tr.ch=pickChar();tr.swap=performance.now()})}
+  if(key==='set'){ORDER=curSet();nextIdx=0;const now=performance.now();tracks.forEach(tr=>{tr.ch='';tr.ch=pickChar();tr.swap=now})}
   if((key==='cam'||key==='res')&&stream){try{await startCam()}catch(e){}}
 }
 const togglePanel=()=>{panel.hidden=!panel.hidden};
@@ -1048,6 +1746,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k==='s')togglePanel();
   else if(k==='f')fullscreen();
+  else if(k==='h'){S.face=S.face==='char'?'real':'char';$('sFace').value=S.face;save()}
   else if(k==='b'){S.bg=S.bg==='stage'?'camera':'stage';$('sBg').value=S.bg;save()}
   else if(k==='escape')panel.hidden=true;
 });
