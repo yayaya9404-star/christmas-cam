@@ -376,6 +376,446 @@ function drawChar(name,k,t){const c=CH[name];c.legs(k,t);c.body?.(k,t);c.back?.(
 function add2(p,d,s){return{x:p.x+d.x*s,y:p.y+d.y*s}}
 function hoof(p,from,r){const a=Math.atan2(p.y-from.y,p.x-from.x);ell(p.x+Math.cos(a)*r*.25,p.y+Math.sin(a)*r*.25,r,r*.8,a,'#2d1b0e')}
 
+/* ---------- GPT 캐릭터 (원본 코드 그대로, 이름 충돌 없게 감쌈) ---------- */
+const XC=(()=>{
+// Canvas 2D character renderer. Pass the current frame and the 17 MoveNet
+// keypoints (normalized x/y, with optional visibility or score) each frame.
+// size is the character height in CSS pixels at rest; x/y is the torso center.
+// A pixel-space faceRect { x, y, width, height } can override the automatic crop.
+// Pass unmirrored input and keypoints; mirror is true by default for a mirror view.
+//
+// Example, called inside the app's existing render loop:
+// drawChristmasCharacter(ctx, {kind:'reindeer', x:320, y:250, size:320,
+//   source:video, keypoints:currentPose});
+
+
+const christmasCharacters = Object.freeze({
+  snowman: '눈사람',
+  gingerbread: '진저쿠키',
+  tree: '크리스마스트리',
+  reindeer: '루돌프',
+  penguin: '펭귄',
+  elf: '크리스마스 요정'
+});
+
+const INK = '#362c2f';
+const CREAM = '#fff6da';
+const RED = ['#ff6a55', '#b91f32'];
+const SNOW = ['#fcffff', '#a8ccdc'];
+const COOKIE = ['#eaa25b', '#a9532d'];
+const FUR = ['#ca8a54', '#8e4e33'];
+const GREEN = ['#58b95b', '#176344'];
+const BLACK = ['#444d5b', '#181e2b'];
+const GOLD = ['#ffe479', '#e69a24'];
+const SKIN = ['#ffd4aa', '#ee936d'];
+
+function paint(ctx, color, top, bottom) {
+  if (typeof color === 'string') return color;
+  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+  gradient.addColorStop(0, color[0]);
+  gradient.addColorStop(1, color[1]);
+  return gradient;
+}
+
+function oval(ctx, x, y, rx, ry, color, edge = INK, width = 2.6) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = paint(ctx, color, y - ry, y + ry);
+  ctx.fill();
+  if (edge) {
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+
+function shape(ctx, data, color, top, bottom, edge = INK, width = 2.7) {
+  const path = new Path2D(data);
+  ctx.fillStyle = paint(ctx, color, top, bottom);
+  ctx.fill(path);
+  if (edge) {
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = width;
+    ctx.stroke(path);
+  }
+}
+
+function stroke(ctx, data, color, width = 2.5) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke(new Path2D(data));
+}
+
+function disk(ctx, x, y, radius, color, edge) {
+  oval(ctx, x, y, radius, radius, color, edge);
+}
+
+function ring(ctx, x, y, outerX, outerY, innerX, innerY, color) {
+  const rim = new Path2D();
+  rim.ellipse(x, y, outerX, outerY, 0, 0, Math.PI * 2);
+  rim.ellipse(x, y, innerX, innerY, 0, 0, Math.PI * 2);
+  ctx.fillStyle = paint(ctx, color, y - outerY, y + outerY);
+  ctx.fill(rim, 'evenodd');
+  for (const [rx, ry] of [[outerX, outerY], [innerX, innerY]]) {
+    const edge = new Path2D();
+    edge.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.stroke(edge);
+  }
+}
+
+function santaHat(ctx, direction = 1) {
+  ctx.save();
+  ctx.scale(direction, 1);
+  shape(ctx, 'M -58 -35 C -65 -88 -28 -104 7 -90 C 28 -82 43 -67 64 -64 Q 51 -48 39 -54 L 55 -36 Q 3 -60 -58 -35 Z', RED, -98, -34);
+  stroke(ctx, 'M -49 -62 Q -38 -83 -13 -84', '#ff9f80', 3);
+  shape(ctx, 'M -58 -42 Q -10 -66 47 -50 Q 60 -46 58 -34 Q 57 -28 52 -25 Q 1 -48 -54 -23 Q -64 -29 -58 -42 Z', SNOW, -55, -23);
+  disk(ctx, 66, -64, 12, SNOW, INK);
+  ctx.restore();
+}
+
+function topHat(ctx) {
+  ctx.save();
+  ctx.translate(-8, -45);
+  ctx.rotate(-.15);
+  shape(ctx, 'M -38 2 L -48 -59 Q -7 -78 42 -61 L 36 3 Z', BLACK, -73, 5);
+  shape(ctx, 'M -42 -20 Q -3 -32 39 -23 L 36 1 L -38 1 Z', RED, -32, 1);
+  stroke(ctx, 'M -35 -52 Q -28 -56 -22 -56 L -17 -31', '#777d88', 3);
+  oval(ctx, -1, 3, 61, 12, BLACK);
+  ctx.restore();
+}
+
+function scarf(ctx, striped = false) {
+  shape(ctx, 'M -48 -23 Q 2 -7 45 -27 L 48 -8 Q 22 15 -43 2 Z', RED, -25, 6);
+  shape(ctx, 'M 20 -11 Q 24 12 54 31 L 29 45 Q 13 28 4 -1 Z', RED, -12, 45);
+  if (striped) {
+    stroke(ctx, 'M -26 -15 L -30 -1 M -5 -12 L -9 2 M 15 -12 L 18 1 M 34 -18 L 37 -6 M 16 9 L 29 4 M 24 21 L 39 15 M 32 33 L 49 25', '#28714f', 6);
+  }
+  stroke(ctx, 'M 31 37 L 35 42 M 37 34 L 41 39 M 43 30 L 47 36', '#841e30', 2);
+}
+
+function bow(ctx, x, y, color = RED) {
+  ctx.save();
+  ctx.translate(x, y);
+  shape(ctx, 'M 0 -1 Q -20 -24 -25 -16 Q -31 -5 -23 10 Q -18 16 0 4 Q 18 16 24 7 Q 29 -8 22 -16 Q 16 -21 0 -1 Z', color, -18, 13);
+  oval(ctx, 0, 0, 7, 8, color);
+  ctx.restore();
+}
+
+function star(ctx, x, y, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  const path = new Path2D();
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2;
+    const radius = i % 2 ? r * .47 : r;
+    if (!i) path.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    else path.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+  }
+  path.closePath();
+  ctx.fillStyle = paint(ctx, GOLD, -r, r);
+  ctx.strokeStyle = '#9c632c';
+  ctx.lineWidth = 2;
+  ctx.fill(path);
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+function drawBody(ctx, kind) {
+  const neckColor = {snowman:SNOW, reindeer:FUR, penguin:BLACK}[kind];
+  if (neckColor) oval(ctx, 0, -18, 28, 12, neckColor, null);
+  if (kind === 'snowman') {
+    oval(ctx, 0, 50, 64, 61, SNOW);
+    oval(ctx, -20, 33, 28, 23, '#ffffffa8', null);
+    scarf(ctx, true);
+    for (const y of [25, 55, 83]) {
+      disk(ctx, -3, y, 7, RED, INK);
+      disk(ctx, -5, y - 1, 1.2, '#732633', null);
+      disk(ctx, -1, y + 1, 1.2, '#732633', null);
+    }
+  } else if (kind === 'gingerbread') {
+    shape(ctx, 'M -35 -29 Q 0 -40 35 -29 L 30 18 Q 44 47 65 67 Q 70 81 47 87 Q 36 96 20 91 Q 7 100 -7 94 Q -21 100 -35 91 Q -53 93 -63 82 Q -73 75 -61 64 Q -39 44 -30 18 Z', COOKIE, -36, 100);
+    shape(ctx, 'M -32 -26 L 31 -27 L 27 17 Q 42 48 58 67 Q 64 76 47 79 Q 38 88 24 83 Q 12 93 -3 87 Q -18 94 -32 84 Q -51 88 -57 77 Q -63 72 -54 64 Q -35 43 -26 17 Z', RED, -30, 91);
+    stroke(ctx, 'M -28 17 Q 0 32 29 17 M -55 71 Q -46 81 -35 78 Q -26 88 -14 81 Q -4 89 7 81 Q 20 88 29 79 Q 45 83 54 71', CREAM, 3.5);
+    shape(ctx, 'M -32 -26 Q 0 -36 33 -27 Q 32 -13 20 -14 Q 11 -5 0 -14 Q -10 -5 -22 -14 Q -33 -14 -32 -26 Z', CREAM, -30, -10);
+    for (const y of [-1, 17]) disk(ctx, 0, y, 5, GOLD, INK);
+  } else if (kind === 'tree') {
+    shape(ctx, 'M -48 -37 Q 0 -18 48 -37 L 77 5 L 61 12 L 87 47 L 69 55 L 93 83 Q 96 93 55 95 Q 0 104 -55 95 Q -94 93 -93 83 L -69 55 L -87 47 L -61 12 L -77 5 Z', GREEN, -102, 102);
+    stroke(ctx, 'M -68 9 Q -48 26 -34 17 M 34 17 Q 49 23 68 9 M -76 53 Q -39 87 0 57 Q 40 84 76 53', '#eeca63', 3);
+    for (const [x, y, color] of [[-61, 42, RED], [63, 42, GOLD], [-34, 75, GOLD], [4, 68, ['#debcfd', '#9464b0']], [42, 80, RED]]) {
+      disk(ctx, x, y, 7, color, INK);
+      disk(ctx, x - 2, y - 2, 1.8, '#fff9dc', null);
+    }
+  } else if (kind === 'reindeer') {
+    shape(ctx, 'M 41 57 Q 70 35 76 52 Q 79 76 47 77 Z', FUR, 42, 76);
+    oval(ctx, 0, 41, 52, 57, FUR);
+    oval(ctx, -1, 47, 32, 38, ['#f7cc94', '#d68f55'], null);
+    scarf(ctx, true);
+  } else if (kind === 'penguin') {
+    oval(ctx, 0, 43, 59, 61, BLACK);
+    oval(ctx, 0, 48, 42, 47, SNOW, null);
+    scarf(ctx);
+  } else {
+    shape(ctx, 'M -39 -26 Q 0 -37 39 -26 L 34 40 L 51 66 Q 23 90 0 72 Q -25 89 -51 66 L -34 40 Z', GREEN, -32, 80);
+    shape(ctx, 'M -40 -24 L -21 -36 L 0 -23 L 21 -36 L 40 -24 L 32 -4 L 19 -13 L 9 3 L 0 -10 L -12 3 L -21 -13 L -34 -5 Z', RED, -36, 3);
+    stroke(ctx, 'M -35 39 Q 0 48 35 39', '#53382b', 10);
+    shape(ctx, 'M -11 35 L 11 35 L 11 48 L -11 48 Z', GOLD, 35, 48);
+    shape(ctx, 'M -6 39 L 6 39 L 6 44 L -6 44 Z', '#503529', 39, 44, null);
+    for (const y of [12, 27]) disk(ctx, 0, y, 4, GOLD, INK);
+  }
+}
+
+const RIG = {
+  snowman: {arm:[51, 13, 29, 23], leg:[29, 87, 23, 16], armColor:SNOW, legColor:SNOW, hand:SNOW, foot:SNOW, width:25},
+  gingerbread: {arm:[34, -13, 32, 27], leg:[24, 69, 30, 25], armColor:COOKIE, legColor:COOKIE, hand:COOKIE, foot:COOKIE, width:24},
+  tree: {arm:[46, -13, 34, 25], leg:[30, 83, 26, 24], armColor:GREEN, legColor:COOKIE, hand:BLACK, foot:BLACK, width:19},
+  reindeer: {arm:[43, 4, 29, 23], leg:[24, 78, 29, 22], armColor:FUR, legColor:FUR, hand:BLACK, foot:BLACK, width:22},
+  penguin: {arm:[47, 6, 31, 27], leg:[24, 92, 19, 15], armColor:BLACK, legColor:BLACK, hand:BLACK, foot:GOLD, width:21},
+  elf: {arm:[34, -12, 34, 29], leg:[21, 65, 33, 31], armColor:GREEN, legColor:CREAM, hand:SKIN, foot:GREEN, width:19}
+};
+
+function confidence(p) {
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? (p.visibility ?? p.score ?? 1) : 0;
+}
+function jointDirection(points, from, to, aspect, flip, fallback) {
+  const a = points?.[from], b = points?.[to];
+  if (confidence(a) < .3 || confidence(b) < .3) return fallback;
+  const dx = (b.x - a.x) * aspect * flip;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  return dist > .008 ? [dx / dist, dy / dist] : fallback;
+}
+function limbPoints(origin, lengths, proximal, distal) {
+  const mid = [origin[0] + proximal[0] * lengths[0], origin[1] + proximal[1] * lengths[0]];
+  const end = [mid[0] + distal[0] * lengths[1], mid[1] + distal[1] * lengths[1]];
+  return [origin, mid, end];
+}
+function bone(ctx, a, b, width, fill, bands) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  ctx.save();
+  ctx.translate(...a);
+  ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2);
+  const capsule = new Path2D();
+  capsule.roundRect(-width / 2, -width / 2, width, length + width, width / 2);
+  ctx.fillStyle = paint(ctx, fill, -width / 2, length + width / 2);
+  ctx.fill(capsule);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.5;
+  ctx.stroke(capsule);
+  if (bands) {
+    ctx.save();
+    ctx.clip(capsule);
+    for (let y = 4; y < length; y += 12) stroke(ctx, `M ${-width / 2} ${y} L ${width / 2} ${y + 3}`, '#5e9a43', 5);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawLimb(ctx, kind, side, isArm, points, aspect, flip) {
+  const rig = RIG[kind];
+  const spec = isArm ? rig.arm : rig.leg;
+  const indices = isArm ? [5, 7, 9] : [11, 13, 15];
+  const offset = (side === flip) ? 0 : 1;
+  const [from, middle, to] = indices.map(i => i + offset);
+  const upper = jointDirection(points, from, middle, aspect, flip, isArm ? [side * .79, .61] : [side * .2, .98]);
+  const lower = jointDirection(points, middle, to, aspect, flip, isArm ? [side * .90, .44] : [side * .16, .99]);
+  const [a, b, c] = limbPoints([side * spec[0], spec[1]], spec.slice(2), upper, lower);
+  const width = isArm ? rig.width : rig.width * .93;
+  const fill = isArm ? rig.armColor : rig.legColor;
+  const stripes = !isArm && kind === 'elf';
+  bone(ctx, a, b, width, fill, stripes);
+  bone(ctx, b, c, width * .97, fill, stripes);
+  // The rounded joint connects both segments at a clean bend.
+  oval(ctx, ...b, width * .465, width * .465, fill, null);
+
+  ctx.save();
+  ctx.translate(...c);
+  ctx.rotate(Math.atan2(lower[1], lower[0]) - Math.PI / 2);
+  if (isArm) {
+    if (kind === 'snowman') {
+      oval(ctx, 0, 4, 15, 16, SNOW);
+      oval(ctx, -3, 0, 5, 7, '#ffffff', null);
+    } else if (kind === 'gingerbread') {
+      oval(ctx, 0, 4, 12, 13, COOKIE);
+      stroke(ctx, 'M -9 -3 Q -6 2 -3 -3 T 3 -3 T 9 -3', CREAM, 3);
+    } else {
+      if (kind === 'elf' || kind === 'tree') {
+        shape(ctx, 'M -10 -7 L 10 -7 L 10 1 L -10 1 Z', kind === 'elf' ? CREAM : RED, -7, 1);
+      }
+      oval(ctx, 0, 6, kind === 'penguin' ? 9 : 10, 12, rig.hand);
+    }
+  } else if (kind === 'elf') {
+    ctx.scale(side, 1);
+    shape(ctx, 'M -10 -7 L 8 -7 Q 17 5 21 3 Q 26 2 27 -7 Q 36 5 24 14 Q 9 23 -9 13 Z', GREEN, -8, 20);
+    disk(ctx, 28, -6, 3.5, GOLD, INK);
+  } else {
+    oval(ctx, side * 4, 7, kind === 'snowman' ? 22 : 15, kind === 'snowman' ? 14 : 10, rig.foot);
+    if (kind === 'gingerbread') stroke(ctx, 'M -7 0 Q -4 5 -1 0 T 5 0 T 11 0', CREAM, 3);
+    if (kind === 'penguin') stroke(ctx, 'M 0 10 L 0 14 M 7 9 L 8 14', '#a5642c', 1.5);
+  }
+  ctx.restore();
+}
+
+function imageDimensions(source) {
+  return [
+    source?.videoWidth ?? source?.naturalWidth ?? source?.displayWidth ?? source?.width ?? 0,
+    source?.videoHeight ?? source?.naturalHeight ?? source?.displayHeight ?? source?.height ?? 0
+  ];
+}
+
+function faceFromPose(points, w, h) {
+  const left = points?.[1], right = points?.[2], nose = points?.[0];
+  if (confidence(left) < .32 || confidence(right) < .32) return null;
+  const eyeX = (left.x + right.x) / 2 * w;
+  const eyeY = (left.y + right.y) / 2 * h;
+  const eyes = Math.hypot((left.x - right.x) * w, (left.y - right.y) * h);
+  if (eyes < 4) return null;
+  const ears = points[3], otherEar = points[4];
+  const earSpan = Math.min(eyes * 2.25, confidence(ears) >= .38 && confidence(otherEar) >= .38
+    ? Math.hypot((ears.x - otherEar.x) * w, (ears.y - otherEar.y) * h) : eyes * 2.15);
+  const width = Math.max(eyes * 2.36, earSpan * 1.16);
+  const height = width * 1.22;
+  const centerX = confidence(nose) >= .35 ? eyeX * .75 + nose.x * w * .25 : eyeX;
+  return {x:centerX - width / 2, y:eyeY - height * .43, width, height};
+}
+
+function headAngle(points, aspect, flip) {
+  const a = points?.[1], b = points?.[2];
+  if (confidence(a) < .35 || confidence(b) < .35) return 0;
+  const dx = (a.x - b.x) * aspect * flip, dy = a.y - b.y;
+  if (Math.abs(dx) < .01) return 0;
+  return Math.max(-.45, Math.min(.45, Math.atan2(dy * Math.sign(dx), Math.abs(dx))));
+}
+
+function drawFace(ctx, source, rect, rx, ry, flip, angle) {
+  if (!source || !rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) ||
+      rect.width <= 0 || rect.height <= 0 || (source.readyState !== undefined && source.readyState < 2)) return;
+  // Clip only the face insert so the rest of the stage and the artwork stay intact.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.rotate(-angle);
+  ctx.scale(flip, 1);
+  const scale = Math.max(
+    (2 * rx * Math.abs(Math.cos(angle)) + 2 * ry * Math.abs(Math.sin(angle))) / rect.width,
+    (2 * ry * Math.abs(Math.cos(angle)) + 2 * rx * Math.abs(Math.sin(angle))) / rect.height
+  );
+  const width = rect.width * scale, height = rect.height * scale;
+  ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height, -width / 2, -height / 2, width, height);
+  ctx.restore();
+}
+
+function antlers(ctx) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    const branches = 'M 28 -33 Q 39 -55 61 -52 Q 90 -52 91 -83 M 58 -52 Q 71 -67 65 -83 M 79 -61 Q 95 -62 99 -72';
+    stroke(ctx, branches, INK, 14);
+    stroke(ctx, branches, '#bf9060', 9);
+    shape(ctx, 'M 42 -21 Q 56 -43 77 -32 Q 68 -10 46 -13 Z', FUR, -37, -12);
+    shape(ctx, 'M 53 -20 Q 60 -32 71 -30 Q 66 -18 53 -18 Z', SKIN, -32, -17, null);
+    ctx.restore();
+  }
+}
+
+function elfHat(ctx) {
+  shape(ctx, 'M -53 -32 Q -56 -74 -21 -86 C 15 -96 40 -68 63 -83 Q 64 -66 49 -58 Q 60 -46 50 -32 Z', GREEN, -89, -30);
+  shape(ctx, 'M -54 -35 L -52 -52 L -37 -45 L -29 -56 L -12 -49 L 0 -60 L 12 -50 L 28 -56 L 35 -46 L 52 -49 L 54 -33 Q 0 -47 -54 -25 Z', RED, -61, -25);
+  disk(ctx, 65, -83, 7, GOLD, INK);
+}
+
+function drawHead(ctx, kind, source, crop, flip, angle) {
+  const [outerX, outerY, innerX, innerY, color] = {
+    snowman:[51, 47, 38, 39, SNOW],
+    gingerbread:[53, 46, 35, 36, COOKIE],
+    tree:[51, 45, 37, 37, GREEN],
+    reindeer:[52, 47, 36, 37, FUR],
+    penguin:[51, 48, 37, 39, BLACK],
+    elf:[48, 44, 37, 36, SKIN]
+  }[kind];
+  ctx.save();
+  ctx.translate(0, -70);
+  ctx.rotate(angle);
+  if (kind === 'reindeer') antlers(ctx);
+  if (kind === 'tree') {
+    shape(ctx, 'M 0 -94 Q 36 -72 57 -35 Q 61 -30 52 -27 Q 26 -48 0 -40 Q -26 -48 -52 -27 Q -61 -30 -57 -35 Q -34 -70 0 -94 Z', GREEN, -94, -27);
+    stroke(ctx, 'M -41 -44 Q -34 -62 -22 -51 Q -13 -44 -4 -60 Q 4 -70 12 -60 Q 22 -47 32 -48', '#f1cb66', 2.5);
+    star(ctx, 0, -94, 17);
+  }
+  if (kind === 'elf') {
+    shape(ctx, 'M -39 -9 Q -62 -29 -67 -16 Q -65 8 -42 15 Z M 39 -9 Q 62 -29 67 -16 Q 65 8 42 15 Z', SKIN, -25, 15);
+    stroke(ctx, 'M -58 -13 Q -49 -7 -46 1 M 58 -13 Q 49 -7 46 1', '#af5f46', 2);
+  }
+  drawFace(ctx, source, crop, innerX, innerY, flip, angle);
+  ring(ctx, 0, 0, outerX, outerY, innerX, innerY, color);
+  if (kind === 'snowman') topHat(ctx);
+  if (kind === 'gingerbread') {
+    santaHat(ctx, -1);
+    bow(ctx, -43, -29);
+    stroke(ctx, 'M 33 22 Q 29 32 20 35', '#f6c88d', 2.3);
+  }
+  if (kind === 'reindeer') {
+    ctx.save();
+    ctx.translate(4, -12);
+    ctx.scale(.68, .63);
+    santaHat(ctx);
+    ctx.restore();
+    oval(ctx, 0, 38, 12, 9, RED);
+    oval(ctx, -3, 35, 3.5, 2, '#ffd1ad', null);
+  }
+  if (kind === 'penguin') santaHat(ctx);
+  if (kind === 'elf') elfHat(ctx);
+  ctx.restore();
+}
+
+/** Draws one character and returns false only for invalid character or placement. */
+function drawChristmasCharacter(ctx, {
+  kind = 'snowman', x = 0, y = 0, size = 320,
+  source, keypoints, faceRect, mirror = true, sourceAspect
+} = {}) {
+  if (!Object.hasOwn(christmasCharacters, kind) || ![x, y, size].every(Number.isFinite) || size <= 0) return false;
+  const [w, h] = imageDimensions(source);
+  const aspect = sourceAspect > 0 ? sourceAspect : w && h ? w / h : 1;
+  const flip = mirror ? -1 : 1;
+  const angle = headAngle(keypoints, aspect, flip);
+  const crop = faceRect ?? (w && h ? faceFromPose(keypoints, w, h) : null);
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.scale(size / 320, size / 320);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const side of [-1, 1]) drawLimb(ctx, kind, side, false, keypoints, aspect, flip);
+    drawBody(ctx, kind);
+    for (const side of [-1, 1]) drawLimb(ctx, kind, side, true, keypoints, aspect, flip);
+    drawHead(ctx, kind, source, crop, flip, angle);
+  } finally {
+    ctx.restore();
+  }
+  return true;
+}
+
+return {drawChristmasCharacter,christmasCharacters};
+})();
+const KIND={snow:'snowman',ginger:'gingerbread',deer:'reindeer',penguin:'penguin',tree:'tree',elf:'elf'};
+// MediaPipe 33점 → MoveNet 17점 순서
+const MN=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28];
+const toMN=lm=>MN.map(i=>({x:lm[i].x,y:lm[i].y,visibility:lm[i].v}));
+// 대기 화면용 가짜 얼굴
+const fakeFace=document.createElement('canvas');fakeFace.width=640;fakeFace.height=480;
+{const g=fakeFace.getContext('2d');g.fillStyle='#3b2a22';g.beginPath();g.ellipse(320,180,66,70,0,0,7);g.fill();
+ g.fillStyle='#f8d2b2';g.beginPath();g.ellipse(320,205,54,64,0,0,7);g.fill();
+ g.fillStyle='#3b2a22';for(const x of [298,342]){g.beginPath();g.arc(x,195,6,0,7);g.fill()}
+ g.fillStyle='rgba(255,120,140,.5)';for(const x of [285,355]){g.beginPath();g.arc(x,220,9,0,7);g.fill()}
+ g.strokeStyle='#a8323e';g.lineWidth=4;g.lineCap='round';g.beginPath();g.arc(320,225,16,.3,Math.PI-.3);g.stroke()}
+function demoMN(t,ph){
+  const N=(x,y)=>({x:(640-x)/640,y:y/480,visibility:1}),w=Math.sin(t/210+ph)*22;
+  return [N(320,205),N(298,195),N(342,195),N(270,200),N(370,200),N(280,290),N(360,290),
+    N(250,330),N(395,250),N(245,375),N(410+w,195),N(295,400),N(345,400),N(292,450),N(348,450),N(292,500),N(348,500)];
+}
+
 /* ---------- tracking ---------- */
 let tracks=[],nextIdx=0,lastSeen=0,lm=null,lastVT=-1,lastDet=0;
 function pickChar(){
@@ -404,25 +844,34 @@ function smooth(tr,n,t){
 }
 function updateTracks(poses,now){
   const dt=now-(lastDet||now);lastDet=now;
-  const cands=poses.map(p=>p.map(q=>({x:q.x,y:q.y,v:q.visibility??1}))).filter(p=>p[11].v>.5&&p[12].v>.5);
   const cen=p=>mid(p[11],p[12]);
-  const used=new Set();
-  for(const tr of tracks){
-    let best=-1,bd=.22;
-    cands.forEach((p,i)=>{if(used.has(i))return;const dd=dist(cen(p),cen(tr.lm));if(dd<bd){bd=dd;best=i}});
-    if(best<0){tr.miss++;continue}
-    used.add(best);tr.miss=0;const n=cands[best];
-    smooth(tr,n,now);
+  // 어깨가 어느 정도 보이는 사람만, 같은 사람이 두 번 잡힌 건 하나로
+  const cands=[];
+  for(const p of poses.map(p=>p.map(q=>({x:q.x,y:q.y,v:q.visibility??1})))){
+    if(p[11].v<.35||p[12].v<.35)continue;
+    if(cands.some(c=>dist(cen(c),cen(p))<.06))continue;
+    cands.push(p);
+  }
+  // 가까운 짝부터 연결 (두 사람이 서로 캐릭터를 뺏지 않게)
+  const pairs=[];
+  tracks.forEach((tr,ti)=>cands.forEach((p,ci)=>{const dd=dist(cen(p),cen(tr.lm));if(dd<.25)pairs.push([dd,ti,ci])}));
+  pairs.sort((x,y)=>x[0]-y[0]);
+  const usedT=new Set(),used=new Set();
+  for(const [,ti,ci] of pairs){
+    if(usedT.has(ti)||used.has(ci))continue;
+    usedT.add(ti);used.add(ci);
+    const tr=tracks[ti];tr.seen=now;smooth(tr,cands[ci],now);
     if(S.gesture){
       const L=tr.lm,up=L[15].v>.5&&L[16].v>.5&&L[15].y<L[0].y&&L[16].y<L[0].y;
       tr.hold=up?tr.hold+dt:0;
       if(tr.hold>650&&now-tr.swap>2200){tr.ch=ORDER[(ORDER.indexOf(tr.ch)+1)%ORDER.length];tr.swap=now;tr.hold=0;const k=kp(tr.lm.map(toPx));burst(k.tc.x,k.tc.y,40,k.T*.5)}
     }
   }
-  tracks=tracks.filter(t=>t.miss<20);
+  // 잠깐 인식이 끊겨도 1.5초는 그 자리에 유지 (깜빡임 방지)
+  tracks=tracks.filter(t=>now-t.seen<1500);
   cands.forEach((p,i)=>{
     if(used.has(i)||tracks.length>=S.max)return;
-    const tr={lm:p,ch:pickChar(),swap:now,miss:0,hold:0};smooth(tr,p,now);tracks.push(tr);
+    const tr={lm:p,ch:pickChar(),swap:now,seen:now,hold:0};smooth(tr,p,now);tracks.push(tr);
     const k=kp(p.map(toPx));burst(k.tc.x,k.tc.y,46,k.T*.5);
   });
   if(tracks.length)lastSeen=now;
@@ -431,17 +880,22 @@ function updateTracks(poses,now){
 /* ---------- render ---------- */
 function drawTrack(tr,t){
   const k=kp(tr.lm.map(toPx));
+  // 캐릭터 크기: 어깨 너비 기준, 부드럽게 변하도록
+  const target=k.T*2.45;tr.sz=tr.sz?tr.sz+(target-tr.sz)*.15:target;
+  const size=tr.sz,cx=k.sh.x,cy=k.sh.y;
   const s=(t-tr.swap)/1000,p=Math.min(1,s/.45),x=p-1,sc=p<1?Math.max(.05,1+2.7*x*x*x+1.7*x*x):1;
-  ctx.save();ctx.globalAlpha=clamp(1-tr.miss/20,0,1);
-  ctx.translate(k.tc.x,k.tc.y);ctx.scale(sc,sc);ctx.translate(-k.tc.x,-k.tc.y);
-  drawChar(tr.ch,k,t);ctx.restore();
-  if(tr.hold>0){ctx.beginPath();ctx.arc(k.hc.x,k.hc.y,k.hr*1.5,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,tr.hold/650));ctx.strokeStyle='#ffd84a';ctx.lineWidth=Math.max(4,k.hr*.12);ctx.lineCap='round';ctx.stroke()}
+  const gone=t-tr.seen;ctx.save();ctx.globalAlpha=gone<800?1:clamp(1-(gone-800)/700,0,1);
+  ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
+  XC.drawChristmasCharacter(ctx,{kind:KIND[tr.ch],x:cx,y:cy,size,source:video,keypoints:toMN(tr.lm),mirror:S.mirror});
+  ctx.restore();
+  const hy=cy-size*.22,hr=size*.16;
+  if(tr.hold>0){ctx.beginPath();ctx.arc(cx,hy,hr*1.5,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,tr.hold/650));ctx.strokeStyle='#ffd84a';ctx.lineWidth=Math.max(4,hr*.12);ctx.lineCap='round';ctx.stroke()}
   if(s<2.4){
-    const a=s<2?1:(2.4-s)/.4,fs=clamp(k.T*.28,22,64);
+    const a=s<2?1:(2.4-s)/.4,fs=clamp(size*.09,22,64);
     ctx.save();ctx.globalAlpha=a;ctx.font=`${fs}px Jua, system-ui`;ctx.textAlign='center';
-    const y=k.hc.y-k.hr*2.2-Math.min(1,s*3)*fs*.4;
-    ctx.lineWidth=fs*.22;ctx.strokeStyle='#8f1520';ctx.lineJoin='round';ctx.strokeText(POP[tr.ch],k.hc.x,y);
-    ctx.fillStyle='#fff';ctx.fillText(POP[tr.ch],k.hc.x,y);ctx.restore();
+    const y=cy-size*.58-Math.min(1,s*3)*fs*.4;
+    ctx.lineWidth=fs*.22;ctx.strokeStyle='#8f1520';ctx.lineJoin='round';ctx.strokeText(POP[tr.ch],cx,y);
+    ctx.fillStyle='#fff';ctx.fillText(POP[tr.ch],cx,y);ctx.restore();
   }
 }
 function demoPose(cx,y0,u,t,ph){
@@ -458,7 +912,8 @@ function idle(t,a){
   ctx.save();ctx.globalAlpha=a;
   const u=Math.min(H*.12,W*.085);
   const off=Math.floor(t/4000)*3;
-  [0,1,2].forEach(i=>drawChar(ORDER[(off+i)%ORDER.length],kp(demoPose(W*(.5+(i-1)*.25),H*.45,u,t,i*1.7),true),t));
+  const sz=Math.min(H*.44,W*.26);
+  [0,1,2].forEach(i=>XC.drawChristmasCharacter(ctx,{kind:KIND[ORDER[(off+i)%ORDER.length]],x:W*(.5+(i-1)*.27),y:H*.5+Math.sin(t/320+i*1.7)*4,size:sz,source:fakeFace,keypoints:demoMN(t,i*1.7)}));
   const fs=clamp(W*.05,26,72);
   txt('TV 앞에 서 보세요!',W/2,H*.86+Math.sin(t/400)*6,fs,'#fff','#b3202b');
   txt('얼굴 쏙! 눈사람 · 루돌프 · 펭귄 · 요정으로 변신',W/2,H*.86+fs*1.05,fs*.5,'#ffe9a8','rgba(0,0,0,.35)');
@@ -511,7 +966,7 @@ async function startCam(){
 async function loadModel(){
   const {FilesetResolver,PoseLandmarker}=await import(`${CDN}/vision_bundle.mjs`);
   const fs=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-  const o=dl=>({baseOptions:{modelAssetPath:MODEL,delegate:dl},runningMode:'VIDEO',numPoses:S.max,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});
+  const o=dl=>({baseOptions:{modelAssetPath:MODEL,delegate:dl},runningMode:'VIDEO',numPoses:S.max,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35});
   try{lm=await PoseLandmarker.createFromOptions(fs,o('GPU'))}catch(e){lm=await PoseLandmarker.createFromOptions(fs,o('CPU'))}
 }
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
