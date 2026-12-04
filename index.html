@@ -51,32 +51,13 @@ body.idlecur{cursor:none}
 
 <div id="panel" hidden>
   <h2>변신 거울 설정</h2>
-  <label>캐릭터
-    <select id="sChars">
-      <option value="cycle">돌아가며 (6가지 순서대로)</option>
-      <option value="random">랜덤</option>
-      <option value="snow">모두 눈사람</option>
-      <option value="ginger">모두 진저쿠키</option>
-      <option value="deer">모두 루돌프</option>
-      <option value="penguin">모두 펭귄</option>
-      <option value="tree">모두 트리</option>
-      <option value="elf">모두 요정</option>
-      <option value="banana">모두 바나나</option>
-      <option value="dino">모두 공룡</option>
-      <option value="shark">모두 상어</option>
-      <option value="chicken">모두 닭</option>
-      <option value="astro">모두 우주비행사</option>
-      <option value="pizza">모두 피자 배달부</option>
-      <option value="cAstro">모두 우주탐험가</option>
-      <option value="fire">모두 소방관</option>
-      <option value="chef">모두 셰프</option>
-      <option value="soccer">모두 축구선수</option>
-      <option value="singer">모두 가수</option>
-      <option value="taiyaki">모두 붕어빵</option>
-      <option value="potato">모두 군고구마</option>
-      <option value="bun">모두 찐빵</option>
-      <option value="odeng">모두 어묵꼬치</option>
-      <option value="tangerine">모두 귤</option>
+  <label>버전
+    <select id="sSet">
+      <option value="A">크리스마스 버전 (눈사람 · 진저쿠키 · 루돌프 · 펭귄 · 트리 · 요정)</option>
+      <option value="J">직업 버전 (우주탐험가 · 소방관 · 셰프 · 축구선수 · 가수)</option>
+      <option value="W">겨울간식 버전 (붕어빵 · 군고구마 · 찐빵 · 어묵꼬치 · 귤)</option>
+      <option value="C">웃긴 옷 버전 (바나나 · 공룡 · 상어 · 닭 · 우주비행사 · 피자 배달부)</option>
+      <option value="all">모두 랜덤</option>
     </select>
   </label>
   <label>배경
@@ -90,16 +71,6 @@ body.idlecur{cursor:none}
   </label>
   <label>카메라
     <select id="sCam"><option value="user">전면 카메라</option><option value="environment">후면 카메라</option></select>
-  </label>
-  <label>캐릭터 세트 <span id="setToday"></span>
-    <select id="sSet">
-      <option value="alt">날마다 돌아가며 (1 → 2 → 3 → 4세트)</option>
-      <option value="A">1세트만: 눈사람 · 진저쿠키 · 루돌프 · 펭귄 · 트리 · 요정</option>
-      <option value="C">2세트만: 바나나 · 공룡 · 상어 · 닭 · 우주비행사 · 피자 배달부</option>
-      <option value="J">3세트만: 우주탐험가 · 소방관 · 셰프 · 축구선수 · 가수</option>
-      <option value="W">4세트만: 붕어빵 · 군고구마 · 찐빵 · 어묵꼬치 · 귤</option>
-      <option value="all">22종 전부</option>
-    </select>
   </label>
   <label>얼굴 (단축키 H)
     <select id="sFace"><option value="real">내 얼굴이 쏙</option><option value="char">캐릭터 얼굴 (내 얼굴 안 보임)</option></select>
@@ -120,9 +91,10 @@ body.idlecur{cursor:none}
 <script>
 {
 /* ---------- settings ---------- */
-const DEF={set:'alt',face:'real',chars:'cycle',bg:'stage',max:6,cam:'user',res:'540',mirror:true,gesture:true,mimic:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
+const DEF={set:'A',face:'real',chars:'cycle',bg:'stage',max:6,cam:'user',res:'540',mirror:true,gesture:true,mimic:true,title:'Merry Christmas!',sub:'남동탄 정상어학원'};
 const S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('xmasMirror')||'{}'))}catch(e){}
+if(!['A','J','W','C','all'].includes(S.set))S.set='A';
 const save=()=>{try{localStorage.setItem('xmasMirror',JSON.stringify(S))}catch(e){}};
 
 const $=id=>document.getElementById(id);
@@ -134,8 +106,8 @@ let ORDER=SETS.A;
 // 오늘 쓸 세트: 날마다 번갈아(기본) / 1세트 / 2세트 / 12종 전부
 function setIdx(){const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%4}
 function curSet(){
-  if(SETS[S.set])return SETS[S.set];if(S.set==='all')return SETS.A.concat(SETS.C,SETS.J,SETS.W);
-  return [SETS.A,SETS.C,SETS.J,SETS.W][setIdx()];
+  if(S.set==='all')return SETS.A.concat(SETS.J,SETS.W,SETS.C);
+  return SETS[S.set]||SETS.A;
 }
 const POP={taiyaki:'붕어빵으로 변신!',potato:'군고구마로 변신!',bun:'찐빵으로 변신!',odeng:'어묵꼬치로 변신!',tangerine:'귤로 변신!',cAstro:'우주탐험가로 변신!',fire:'소방관으로 변신!',chef:'셰프로 변신!',soccer:'축구선수로 변신!',singer:'가수로 변신!',banana:'바나나로 변신!',dino:'공룡으로 변신!',shark:'상어로 변신!',chicken:'닭으로 변신!',astro:'우주비행사로 변신!',pizza:'피자 배달부로 변신!',santa:'산타로 변신!',bear:'북극곰으로 변신!',gift:'선물상자로 변신!',angel:'천사로 변신!',nut:'호두까기 병정으로 변신!',cat:'고양이로 변신!',snow:'눈사람으로 변신!',ginger:'진저쿠키로 변신!',deer:'루돌프로 변신!',penguin:'펭귄으로 변신!',tree:'트리로 변신!',elf:'요정으로 변신!'};
 
@@ -984,7 +956,17 @@ const FUNNY = {
 const BLOCK_ARM = [57, -15, 34, 32];
 const BLOCK_LEG = [26, 62, 36, 30];
 
+let SOFT = false; // 직업 버전: 모서리를 둥글게, 옆면 없이
 function blockBox(ctx, x, y, w, h, depth, front){
+  if (SOFT){
+    const p = new Path2D(); p.roundRect(x, y, w, h, Math.min(Math.min(w, h) * .4, 30));
+    ctx.fillStyle = paint(ctx, front, y, y + h); ctx.fill(p);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, '#ffffff38'); g.addColorStop(.45, '#ffffff00'); g.addColorStop(1, '#0b102a2e');
+    ctx.fillStyle = g; ctx.fill(p);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(p);
+    return;
+  }
   const d = depth;
   shape(ctx, `M ${x} ${y} l ${d} ${-d} h ${w} l ${-d} ${d} Z`, front, y-d, y, INK, 2.1);
   shape(ctx, `M ${x} ${y} l ${d} ${-d} h ${w} l ${-d} ${d} Z`, '#fff5de48', y-d, y, null);
@@ -1175,7 +1157,7 @@ function careerBody(ctx, kind, skin){
 }
 
 function careerFace(ctx, source, crop, flip, angle, visor){
-  const rx = visor ? 38 : 34, ry = visor ? 33 : 31, radius = visor ? 23 : 11;
+  const rx = visor ? 38 : 34, ry = visor ? 33 : 31, radius = visor ? 23 : 22;
   const fill = new Path2D();
   fill.roundRect(-rx-3,-ry-3,rx*2+6,ry*2+6,radius);
   ctx.fillStyle=visor ? '#455e8d' : '#493d4d';
@@ -1257,6 +1239,10 @@ function careerHead(ctx, kind, source, crop, flip, angle){
 }
 
 function drawCareerCharacter(ctx,kind,source,crop,points,aspect,flip,angle){
+  SOFT = true;
+  try { drawCareerInner(ctx,kind,source,crop,points,aspect,flip,angle); } finally { SOFT = false; }
+}
+function drawCareerInner(ctx,kind,source,crop,points,aspect,flip,angle){
   const skin=CAREER_SKINS[kind];
   for(const side of [-1,1])drawBlockLimb(ctx,skin,kind,side,false,points,aspect,flip);
   careerBody(ctx,kind,skin);
@@ -1450,13 +1436,13 @@ let tracks=[],nextIdx=0,lastSeen=0,lm=null,lastVT=-1,lastDet=0;
 // 날짜마다 6종이 순서대로 돌아감
 const NAME={snow:'눈사람',ginger:'진저쿠키',deer:'루돌프',penguin:'펭귄',tree:'트리',elf:'요정',santa:'산타',bear:'북극곰',gift:'선물상자',angel:'천사',nut:'호두까기 병정',cat:'고양이',banana:'바나나',dino:'공룡',shark:'상어',chicken:'닭',astro:'우주비행사',pizza:'피자 배달부',cAstro:'우주탐험가',fire:'소방관',chef:'셰프',soccer:'축구선수',singer:'가수',taiyaki:'붕어빵',potato:'군고구마',bun:'찐빵',odeng:'어묵꼬치',tangerine:'귤'};
 function pickChar(){
-  if(S.chars==='cycle'){
+  // 모두 랜덤: 화면에 없는 캐릭터 중에서 무작위
+  if(S.set==='all'){const free=ORDER.filter(c=>!tracks.some(t=>t.ch===c)),pool=free.length?free:ORDER;return pool[Math.random()*pool.length|0]}
+  {
     // 지금 화면에 없는 캐릭터부터 배정 (6명이면 6종 모두 다르게)
     for(let j=0;j<ORDER.length;j++){const c=ORDER[(nextIdx+j)%ORDER.length];if(!tracks.some(t=>t.ch===c)){nextIdx+=j+1;return c}}
     return ORDER[nextIdx++%ORDER.length];
   }
-  if(S.chars==='random')return ORDER[Math.random()*ORDER.length|0];
-  return S.chars;
 }
 function toPx(p){
   const vw=video.videoWidth||1280,vh=video.videoHeight||720,sc=Math.max(W/vw,H/vh),dw=vw*sc,dh=vh*sc;
@@ -1633,13 +1619,13 @@ function idle(t,a){
     XC.drawChristmasCharacter(ctx,{kind:KIND[c],x:W*(.5+(i-1)*.27),y:H*.5+Math.sin(t/320+i*1.7)*4,size:sz,source:hide?FACES[c]:fakeFace,keypoints:demoMN(t,i*1.7),variant:i%2?'girl':'boy',faceRect:hide?{x:0,y:0,width:256,height:256}:undefined,sourceAspect:hide?640/480:undefined})});
   const fs=clamp(W*.05,26,72);
   txt('TV 앞에 서 보세요!',W/2,H*.86+Math.sin(t/400)*6,fs,'#fff','#b3202b');
-  txt('오늘의 친구들: '+ORDER.slice(0,6).map(c=>NAME[c]).join(' · '),W/2,H*.86+fs*1.05,fs*.5,'#ffe9a8','rgba(0,0,0,.35)');
+  txt(S.set==='all'?'크리스마스 · 직업 · 겨울간식 · 웃긴 옷 중 무엇으로 변신할까?':'오늘의 친구들: '+ORDER.map(c=>NAME[c]).join(' · '),W/2,H*.86+fs*1.05,fs*.5,'#ffe9a8','rgba(0,0,0,.35)');
   ctx.restore();
 }
 let lastT=performance.now(),idleA=1;
 // 속도 표시 (설정 창)
 let frames=0,detMs=0,engine='-';
-setInterval(()=>{$('setToday').textContent=S.set==='alt'?`(오늘은 ${setIdx()+1}세트)`:'';if(lm){const f=frames;$('perf').textContent=`화면 ${f}fps · 인식 ${detMs.toFixed(0)}ms · 인식엔진 ${engine}${f<20?' → 느려요: 최대 인원을 줄여 보세요':''}`}frames=0},1000);
+setInterval(()=>{if(lm){const f=frames;$('perf').textContent=`화면 ${f}fps · 인식 ${detMs.toFixed(0)}ms · 인식엔진 ${engine}${f<20?' → 느려요: 최대 인원을 줄여 보세요':''}`}frames=0},1000);
 function frame(t){
   frames++;
   ORDER=curSet();
@@ -1730,7 +1716,7 @@ $('go').onclick=async()=>{
 /* ---------- settings UI ---------- */
 const panel=$('panel'),gear=$('gear');
 const bind=(id,key,conv=v=>v,prop='value')=>{const el=$(id);el[prop]=S[key];el.addEventListener(el.type==='text'?'input':'change',()=>{S[key]=conv(el[prop]);save();onSet(key)})};
-bind('sChars','chars');bind('sBg','bg');bind('sMax','max',Number);bind('sCam','cam');bind('sRes','res');bind('sFace','face');bind('sSet','set');
+bind('sBg','bg');bind('sMax','max',Number);bind('sCam','cam');bind('sRes','res');bind('sFace','face');bind('sSet','set');
 bind('sMirror','mirror',Boolean,'checked');bind('sGesture','gesture',Boolean,'checked');bind('sMimic','mimic',Boolean,'checked');
 bind('sTitle','title');bind('sSub','sub');
 async function onSet(key){
